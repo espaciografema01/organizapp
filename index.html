@@ -3507,7 +3507,7 @@ function flushXP(){
 // El modo pruebas (solo en este dispositivo) se activa tocando 7 veces la marca
 // "desarrollado por" al final de Yo, y deja usar todo lo marcado.
 // Registro de ciclo ya está habilitado para todos (se quitó de esta lista).
-var SOON_FEATURES = {hexagon:'Habilidades en gráfico', coleccion:'Colección', retos:'Retos', planmes:'Planificación mensual', anim:'Animaciones de ejercicios', cycle:'Registro de ciclo', habilidades:'Habilidades', cuerpo:'Cuerpo', rutnivel:'Nivel de las rutinas', rutconex:'Conexión de rutinas con zonas y habilidades'};
+var SOON_FEATURES = {hexagon:'Habilidades en gráfico', coleccion:'Colección', retos:'Retos', planmes:'Planificación mensual', anim:'Animaciones de ejercicios', cycle:'Registro de ciclo', habilidades:'Habilidades', cuerpo:'Cuerpo', rutnivel:'Nivel de las rutinas', tabcol:'Colores de pestañas', rutconex:'Conexión de rutinas con zonas y habilidades'};
 // Modo pruebas: manual (7 toques en "desarrollado por") o automático para la
 // cuenta de desarrollador (DEV_EMAILS). Es 100% local: NO depende de Firestore.
 function labOn(){ try{ if(typeof isDevUser==='function' && isDevUser()) return true; return localStorage.getItem('og6-lab')==='1'; }catch(e){ return false; } }
@@ -6159,8 +6159,8 @@ function renderYoTemaScreen(){
         '<div style="font-size:12.5px;font-weight:700;color:var(--ink);">'+o[1]+'</div><div style="font-size:10px;color:var(--muted);">'+o[2]+'</div></button>';
     }).join('')+'</div></div>';
   var colCard = '<div class="card" style="margin-top:14px;"><div style="font-weight:700;font-size:14px;color:var(--ink);margin-bottom:4px;">Colores y fondos por sección</div><div style="font-size:11px;color:var(--muted);margin-bottom:12px;line-height:1.5;">Dale un color propio a Hoy, Plan, Registros, Enfoque y más.</div><button type="button" class="sbtn" onclick="openEnfColors()" style="width:100%;">Elegir colores</button></div>';
-  var enfCard = '<div class="card" style="margin-top:14px;display:flex;align-items:center;gap:12px;cursor:pointer;" onclick="openEnfColors()"><div style="flex:1;min-width:0;"><div style="font-weight:700;font-size:14px;color:var(--ink);">Colores y animación de Enfoque</div><div style="font-size:11px;color:var(--muted);margin-top:2px;line-height:1.5;">El color de Entrenar, Respiración y Estudio, y la animación al completar una sesión.</div></div><span style="font-size:17px;color:var(--muted-soft);">›</span></div>';
-  return renderYoTemaScreenBase()+card+colCard+enfCard;
+  var enfCard = '<div class="card" style="margin-top:14px;display:flex;align-items:center;gap:12px;cursor:pointer;" onclick="openEnfColors()"><div style="flex:1;min-width:0;"><div style="font-weight:700;font-size:14px;color:var(--ink);">Estilo y animación de Enfoque</div><div style="font-size:11px;color:var(--muted);margin-top:2px;line-height:1.5;">El diseño de la pantalla y la animación al completar una sesión.</div></div><span style="font-size:17px;color:var(--muted-soft);">›</span></div>';
+  return renderYoTemaScreenBase()+card+(featureLocked('tabcol')?'':colCard)+enfCard;
 }
 function renderYoTemaScreenBase(){
   var FREE_THEMES = ['light','dark'];  // Disponibles sin pagar
@@ -22276,7 +22276,7 @@ function secKey(tab){
 }
 function enfPrefLoad(){ if(S._enfPrefOk) return; S._enfPrefOk = true; try{ var a = JSON.parse(localStorage.getItem('og6-enfcol')||'null'); if(a && typeof a==='object') S.enfCol = a; var b = localStorage.getItem('og6-enfanim'); if(b==='0') S.enfAnim = false; }catch(e){} }
 function enfPrefSave(){ try{ localStorage.setItem('og6-enfcol', JSON.stringify(S.enfCol||{})); localStorage.setItem('og6-enfanim', S.enfAnim===false?'0':'1'); }catch(e){} }
-function enfColGet(t){ enfPrefLoad(); var c = S.enfCol && S.enfCol[t]; return (typeof c==='string' && /^#[0-9a-f]{6}$/i.test(c)) ? c : (ENF_COL[t]||null); }
+function enfColGet(t){ if(featureLocked('tabcol')) return ENF_COL[t]||null; enfPrefLoad(); var c = S.enfCol && S.enfCol[t]; return (typeof c==='string' && /^#[0-9a-f]{6}$/i.test(c)) ? c : (ENF_COL[t]||null); }
 function _setVars(el, str){ String(str||'').split(';').forEach(function(p){ var i = p.indexOf(':'); if(i>0) el.style.setProperty(p.slice(0,i).trim(), p.slice(i+1).trim()); }); }
 var _VARN = ['--accent','--accent-fill','--accent-text','--accent-bg'];
 // Actualiza la pantalla en el sitio, sin volver a dibujarla (no reinicia animaciones ni cierra nada).
@@ -22293,6 +22293,7 @@ function applySecColor(){
   else { _VARN.forEach(function(v){ c.style.removeProperty(v); }); c.classList.remove('sec-tint'); }
 }
 function enfColSet(t, c){
+  if(featureLocked('tabcol')) return;
   enfPrefLoad(); if(!S.enfCol) S.enfCol = {}; if(c) S.enfCol[t] = c; else delete S.enfCol[t];
   enfPrefSave(); enfApplyLive(); enfColSheetRefresh();
 }
@@ -22311,8 +22312,8 @@ function enfColSheetHTML(){
   return '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;"><span class="serif" style="font-weight:700;font-size:19px;">Estilo de la pantalla</span><button onclick="removeOverlay(\'enf-col\')" style="background:none;border:none;font-size:22px;color:var(--muted);cursor:pointer;">×</button></div>'+
     lbl('Diseño de la pantalla')+enfLayoutPickHTML()+
     lbl('Diseño del editor de rutinas')+edLayoutPickHTML()+
-    lbl('Enfoque')+ENF_TABS.map(function(t){ return row(t[0], t[0]==='entrenar'?'Entrenar':tmSecName(t[2]), false); }).join('')+
-    lbl('Otras secciones')+SEC_COL.map(function(t){ return row(t[0], t[1], true); }).join('')+
+    (featureLocked('tabcol')?'':lbl('Enfoque')+ENF_TABS.map(function(t){ return row(t[0], t[0]==='entrenar'?'Entrenar':tmSecName(t[2]), false); }).join('')+
+    lbl('Otras secciones')+SEC_COL.map(function(t){ return row(t[0], t[1], true); }).join(''))+
     '<button onclick="enfAnimToggle()" style="display:flex;width:100%;align-items:center;justify-content:space-between;background:var(--paper);border:1.5px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;font-family:Inter,sans-serif;color:var(--ink);font-size:13.5px;font-weight:700;"><span>Animación de fondo (Enfoque)</span><span style="color:'+(an?'var(--accent-text)':'var(--muted)')+';">'+(an?'Activada':'Desactivada')+'</span></button>';
 }
 function enfLayoutPickHTML(){
@@ -22339,7 +22340,7 @@ function setEnfTab(v){ S._enfTab = v; try{ localStorage.setItem('og6-enftab', v)
 function enfKindCur(){ return ENF_TABS.find(function(t){return t[0]===enfTabCur();})[2]; }
 function enfSubHTML(){
   var cur = enfTabCur();
-  return '<div style="display:flex;gap:6px;margin:-4px 0 14px;">'+ENF_TABS.map(function(t){ var on = t[0]===cur; return '<button data-enfsub="'+t[0]+'" onclick="setEnfTab(\''+t[0]+'\')" style="'+enfColVars(t[0])+'flex:1;padding:8px 4px;border-radius:12px;font-size:12.5px;font-weight:'+(on?800:600)+';cursor:pointer;font-family:Inter,sans-serif;border:1.5px solid '+(on?'var(--accent)':'var(--line)')+';background:'+(on?'var(--accent-bg)':'transparent')+';color:'+(on?'var(--accent-text)':'var(--ink-soft)')+';display:flex;align-items:center;justify-content:center;gap:6px;">'+(tmLvOn('k:'+t[2])?brBadge(tmLvInfo('k:'+t[2]).lvl,20,t[2]):'')+(t[0]==='entrenar'?'Entrenar':tmSecName(t[2]))+'</button>'; }).join('')+'<button onclick="openEnfColors()" aria-label="Colores y animación" style="flex:0 0 auto;padding:0 11px;gap:5px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:var(--ink-soft);cursor:pointer;display:flex;align-items:center;justify-content:center;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 100 18c1.2 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 004-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/></svg><span style="font-size:12px;font-weight:600;">Estilo</span></button></div>';
+  return '<div style="display:flex;gap:6px;margin:-4px 0 14px;">'+ENF_TABS.map(function(t){ var on = t[0]===cur; return '<button data-enfsub="'+t[0]+'" onclick="setEnfTab(\''+t[0]+'\')" style="'+enfColVars(t[0])+'flex:1;padding:8px 4px;border-radius:12px;font-size:12.5px;font-weight:'+(on?800:600)+';cursor:pointer;font-family:Inter,sans-serif;border:1.5px solid '+(on?'var(--accent)':'var(--line)')+';background:'+(on?'var(--accent-bg)':'transparent')+';color:'+(on?'var(--accent-text)':'var(--ink-soft)')+';display:flex;align-items:center;justify-content:center;gap:6px;">'+(tmLvOn('k:'+t[2])?brBadge(tmLvInfo('k:'+t[2]).lvl,20,t[2]):'')+(t[0]==='entrenar'?'Entrenar':tmSecName(t[2]))+'</button>'; }).join('')+'<button onclick="openEnfColors()" aria-label="Estilo y animación" style="flex:0 0 auto;padding:0 11px;gap:5px;border-radius:12px;border:1.5px solid var(--line);background:transparent;color:var(--ink-soft);cursor:pointer;display:flex;align-items:center;justify-content:center;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 100 18c1.2 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 004-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/></svg><span style="font-size:12px;font-weight:600;">Estilo</span></button></div>';
 }
 // ── Enfoque: mosaico de modos, niveles por modo y hoja de fin de sesión ──
 var ENF_TILE_ICO = {entrenar:'M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11', respiracion:'M3 9h11a3 3 0 10-3-3M3 15h15a3 3 0 11-3 3', estudio:'M4 5h7a3 3 0 013 3v11a2 2 0 00-2-2H4zM20 5h-7a3 3 0 00-3 3v11a2 2 0 012-2h8z', pro:'M4 19V5M4 19h16M8 15l3-4 3 2 5-6'};
@@ -22351,7 +22352,7 @@ function enfGo(k){
   try{ localStorage.setItem('og6-enfseg','rut'); localStorage.setItem('og6-enftab',k); }catch(e){}
   render();
 }
-function enfPalBtn(h){ return '<button onclick="openEnfColors()" aria-label="Colores y animación" style="flex:0 0 auto;width:36px;height:'+h+'px;border-radius:14px;border:1.5px solid var(--line);background:transparent;color:var(--ink-soft);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 100 18c1.2 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 004-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/></svg></button>'; }
+function enfPalBtn(h){ return '<button onclick="openEnfColors()" aria-label="Estilo y animación" style="flex:0 0 auto;width:36px;height:'+h+'px;border-radius:14px;border:1.5px solid var(--line);background:transparent;color:var(--ink-soft);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 100 18c1.2 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 004-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7" r="1"/></svg></button>'; }
 function enfHeadHTML(){
   var pro = enfSegCur()==='pro', cur = enfTabCur();
   var nm = function(k){ return k==='entrenar' ? 'Entrenar' : tmSecName(ENF_KIND[k]); };
@@ -22376,7 +22377,7 @@ function enfLvHeroHTML(tab){
   var rg = '<div style="position:relative;width:76px;height:76px;flex:none;"><svg width="76" height="76" viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="'+r+'" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="8"/><circle cx="38" cy="38" r="'+r+'" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-dasharray="'+(C*i.ratio).toFixed(1)+' '+C.toFixed(1)+'" transform="rotate(-90 38 38)"/></svg><div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1;"><b style="font-size:26px;">'+i.lvl+'</b><span style="font-size:10px;opacity:.85;margin-top:2px;">nivel</span></div></div>';
   return '<div onclick="openTmLv(\''+sc+'\')" style="display:flex;align-items:center;gap:14px;margin:0 0 14px;padding:12px 14px;border-radius:22px;background:var(--accent);color:#fff;cursor:pointer;">'+rg+'<div style="flex:1;min-width:0;"><div style="font-size:11.5px;font-weight:700;letter-spacing:.05em;opacity:.85;text-transform:uppercase;">Nivel '+i.lvl+'</div><div style="font-size:16.5px;font-weight:800;margin-top:2px;">'+(i.lvl>=12 ? 'Nivel máximo' : fmtNum(Math.max(0,Math.round((i.needed-i.inLvl)*10)/10))+' XP para '+esc(i.next))+'</div><div style="font-size:12px;opacity:.85;margin-top:5px;">'+i.n+' sesion'+(i.n===1?'':'es')+' · '+fmtDur(i.sec)+'</div></div><span style="font-size:22px;opacity:.9;">›</span></div>';
 }
-function openLvModes(){
+function openLvModes(){ if(featureLocked('rutnivel')) return;
   removeOverlay('lv-modes'); var ov = document.createElement('div'); ov.className='overlay'; ov.id='lv-modes'; ov.style.zIndex = 600;
   ov.addEventListener('click',function(e){ if(e.target===ov) removeOverlay('lv-modes'); }); document.body.appendChild(ov); lvModesDraw();
 }
@@ -22511,7 +22512,7 @@ function enfMoreMenu(){
     (tab==='entrenar' ? it('toggleTimerLib()', S._timerLibOpen?'Ocultar biblioteca':'Biblioteca de bloques y ejercicios') : '')+
     (tab==='entrenar' && !featureLocked('planmes') ? it('openMonthPlan()','Plan del mes') : '')+
     (tab==='entrenar' ? it('openQuickCountdown()','Cuenta atrás') : '')+
-    it('openLvModes()','Niveles por modo')+
+    (featureLocked('rutnivel') ? '' : it('openLvModes()','Niveles por modo'))+
     it('openTimerGroupSheet()','Ordenar y agrupar')+
     it('openTplImport()','Importar rutina o bloque')+
     (tab==='entrenar' ? it('openTrainSharePick()','Compartir resumen de Enfoque') : '')+
@@ -35730,7 +35731,7 @@ proCapturePendingFromURL();
 // Aquí se compara APP_VERSION con version.json (siempre pedido sin caché).
 // Los datos viven en localStorage/Firebase, que NO se tocan al recargar.
 // IMPORTANTE: al publicar una versión nueva, cambiar el número aquí Y en version.json.
-var APP_VERSION = '2026.11.26.225';
+var APP_VERSION = '2026.11.26.226';
 function checkForUpdate(){
   fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
     .then(function(r){ return r.json(); })
