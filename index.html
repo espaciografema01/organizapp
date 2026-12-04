@@ -4133,6 +4133,34 @@ function deactivateHiperfoco(){
 
 // Devuelve los límites de tareas vigentes (free / premium / hiperfoco)
 // Devuelve los límites de tareas vigentes (gratuito / donante / hiperfoco)
+// Cupo extra de tareas por anuncio (temporal; el servidor define cuántos días dura).
+function taskExtraN(){ try{ return limOn() ? adSlots('task_slot') : 0; }catch(e){ return 0; } }
+function taskBaseLimit(){ return getFreeLimit() + (S.bonusTaskLimit||0); }
+// Tope de tareas alcanzado: ofrece anuncio (+1 tarea) o suscripción. `retry` repite la acción al desbloquear.
+function taskCapHit(blockKey, retry){
+  var ok = function(){ try{ if(blockKey && S.taskBlocks) delete S.taskBlocks[blockKey]; saveState(); }catch(e){} if(retry) setTimeout(retry, 150); };
+  var d = (adFeatureCfg('task_slot')||{}).days||7;
+  if(limOn() && adOffered('task_slot')) showAdOfferModal('task_slot', 'Sin espacio para más tareas', 'Ya tienes el máximo de tareas de tu plan para este día o período.', ok, 'Mira un anuncio y suma 1 tarea extra por '+d+' días. Al vencer, si sigues con una de más, se pausa la última que agregaste.');
+  else if(limOn()) showSubModal('Sin espacio para más tareas', 'Ya tienes el máximo de tareas de tu plan para este día o período. Con la suscripción tienes más cupo.');
+  else showInfoModal(TEXTS.tasksLimitTitle,TEXTS.tasksLimitBody,TEXTS.tasksLimitButton);
+}
+// Al vencer el cupo extra: se pausa (omitida esta semana) la última tarea agregada de cada día que sigue pasada del cupo base.
+function taskExtraSweep(){
+  try{
+    if(!limOn() || !UNLOCKS || taskExtraN()>0) return;
+    var base = taskBaseLimit(), n = 0;
+    for(var d=0; d<7; d++){
+      var list = S.tasks.filter(function(t){ return t.period==='dia' && t.day===d && !isSkipped(t); });
+      while(list.length > base){ var last = list.pop(); last.skippedWeek = planWeekKey(); n++; }
+    }
+    if(n){ saveState(); toast('Venció tu cupo extra: '+n+' tarea'+(n===1?'':'s')+' pausada'+(n===1?'':'s')+' esta semana'); }
+  }catch(e){}
+}
+var _tesAt = 0; var _render1 = render; render = function(){ var r = _render1.apply(this, arguments); try{ if(Date.now()-_tesAt>600000){ _tesAt = Date.now(); taskExtraSweep(); } }catch(e){} return r; };
+function taskRoomOn(day, excludeId){
+  var lim = (currentTaskLimits()||{}).dia || 999;
+  return S.tasks.filter(function(t){ return t.period==='dia' && t.day===day && !t.date && t.id!==excludeId && !isSkipped(t); }).length < lim;
+}
 function currentTaskLimits(){
   var plan = getPlan();
   var bonus = S.bonusTaskLimit || 0;
@@ -4143,7 +4171,7 @@ function currentTaskLimits(){
   }
   // Gratuito: 8 en nivel 1, +1 por nivel hasta 20 (fijo en 8 si el modo
   // simplificado está activo, ya que ahí no hay niveles), + bonus de medallas
-  var n2 = getFreeLimit() + bonus;
+  var n2 = getFreeLimit() + bonus + taskExtraN();
   return {dia:n2, semana:n2, mes:n2, semestre:n2, "año":n2};
 }
 
@@ -5662,6 +5690,7 @@ function renderEnergySimple(){
   } else {
     html += '<div style="font-size:11px;color:var(--muted);text-align:center;padding:8px;">'+
       (freeLim('customModes')===0 ? 'Diseñar modos personalizados es parte de la suscripción. ' : 'Límite de modos del plan gratuito ('+FREE_LIMITS.customModes+'). ')+
+      (limOn()&&adOffered('mode_slot')?'<span onclick="slotAdAsk(\'mode_slot\')" style="color:var(--accent-text);cursor:pointer;font-weight:700;text-decoration:underline;">▶ Ver anuncio</span> · ':'')+
       '<span onclick="openDonationInfo()" style="color:var(--accent-text);cursor:pointer;font-weight:700;text-decoration:underline;">Ver suscripción</span>'+
     '</div>';
   }
@@ -6659,7 +6688,7 @@ function faqItems(){
       ['¿Cómo personalizo el temporizador?', 'Arrastra los ejercicios con el ícono de puntos para reordenarlos; cada uno puede tener color e ícono. Cada ejercicio puede ser por tiempo o por cantidad (con meta de repeticiones), y puedes contar con toques en la pantalla. Antes de empezar hay una cuenta previa configurable (5 s por defecto). Mientras corre ves en qué vuelta y ejercicio vas, el ejercicio siguiente, tu mejor marca y puedes sumar +5 s o +15 s; si algo interrumpe el audio (como una llamada), se pausa solo. Los ejercicios por cantidad o con toques pueden guardar su resultado en un registro de Marcas. En Yo → Temporizador eliges un sonido distinto para cada momento y subes el volumen hasta 300%. Guarda ejercicios y sets para reutilizarlos y agrégalos de a varios con “Agregar desde guardados”. En Energía → Plantillas → Temporizadores puedes organizar tus ejercicios en grupos, ordenarlos arrastrando, buscarlos y abrir cada uno para editarlo.'],
       ['¿Cuánta experiencia suma cada cosa en un seguimiento?', 'Tú decides, de 1 a 15 XP: al completar una tarea (o automática), por cada avance de la tarea, al completar un ítem del checklist y por cada avance de un ítem (por ejemplo, de 78 a 79 bloques). Son reglas generales del seguimiento y puedes personalizarlas tarea por tarea e incluso ítem por ítem. Subir y bajar el avance no repite XP; si reinicias la tarea, vuelve a sumar.'],
       ['¿Cómo uno un seguimiento con un registro?', 'En el seguimiento, sección "Registro asociado": la unión funciona en los dos sentidos. Lo que anotas en el registro suma los XP que elijas, y lo que suma XP en el seguimiento (tus tareas) queda anotado también en el registro, con el nombre de la tarea. Si borras una entrada, se quitan sus XP. Puedes apagar la parte de "anotar en el registro" si no la quieres.'],
-      ['¿Cómo anoto un movimiento rápido?', 'Con el botón "+" de la pestaña Registros: eliges el registro, escribes el monto y guardas. Debajo aparecen tus "Recientes": al tocar uno se rellena con su concepto y monto. En Hoy, toca dos veces seguidas el "+" para abrir lo mismo sin cambiar de pestaña. También puedes mantener presionado un registro de la lista.'],
+      ['¿Cómo anoto un movimiento rápido?', 'Con el botón "+" de la pestaña Registros: eliges el registro, la categoría, escribes el monto y guardas. En Hoy, toca dos veces seguidas el "+" para abrir lo mismo sin cambiar de pestaña. También puedes mantener presionado un registro de la lista.'],
       ['¿Cómo veo la semana anterior?', 'En Hoy, desliza hacia la izquierda desde el lunes (o toca la flecha de día anterior): la app te pregunta si quieres ver la semana anterior, solo para mirar, con lo que marcaste y lo que no, día por día.'],
       ['¿Qué pasa si reinicio la semana el fin de semana?', 'Pasas a ver la semana siguiente: los días muestran sus fechas y aparece la etiqueta "próxima semana". El lunes todo coincide solo.'],
       ['¿Cómo cobro a fin de mes o en N días?', 'En la tarea, sección Registro, elige "¿Cuándo se cobra o paga?". Al completarla, el movimiento queda como esperado con esa fecha. Si ya había un esperado, se abre una ventanilla directa para confirmarlo o dejarlo pendiente y que la app te pregunte de nuevo en unos días.'],
@@ -7005,6 +7034,7 @@ function showAdOfferModal(f, title, body, then, extraText){
     '<div style="font-size:13px;color:var(--ink-soft);line-height:1.6;margin-bottom:8px;">'+esc(body)+'</div>'+
     '<div style="font-size:13px;color:var(--ink-soft);line-height:1.6;margin-bottom:16px;">'+esc(extra)+'</div>'+
     '<button class="sbtn" style="width:100%;margin-bottom:8px;" onclick="document.getElementById(\'info-modal\').remove();desbloquearConAnuncio(\''+f+'\','+d+')">Ver anuncio</button>'+
+    '<button class="sbtn" style="width:100%;margin-bottom:8px;background:var(--bg);color:var(--accent-text);border:1.5px solid var(--accent);" onclick="document.getElementById(\'info-modal\').remove();openDonationInfo()">Suscribirme y apoyar la app</button>'+
     '<button class="sbtn" style="width:100%;background:var(--bg);color:var(--ink-soft);border:1.5px solid var(--line);" onclick="document.getElementById(\'info-modal\').remove()">Ahora no</button>'+
     '<div style="text-align:center;margin-top:10px;font-size:11px;color:var(--muted);cursor:pointer;text-decoration:underline;" onclick="Platform.ads.privacyOptions().then(function(ok){ if(!ok) toast(\'No hay opciones de privacidad que cambiar\'); })">Privacidad de anuncios</div>'+
   '</div>';
@@ -7072,10 +7102,21 @@ function limOn(){
     return localStorage.getItem('og6-limon')==='1';
   }catch(e){ return false; }
 }
-function freeLim(k){ return (limOn() && (k==='customModes'||k==='templates')) ? 0 : FREE_LIMITS[k]; }
+function freeLim(k){ return (limOn() && (k==='customModes'||k==='templates')) ? adSlots(k==='templates'?'template_slot':'mode_slot') : FREE_LIMITS[k]; }
+function slotAdAsk(f){ var t = f==='template_slot' ? ['Plantillas al máximo','Tu plan gratuito no incluye más plantillas.'] : ['Modos al máximo','Tu plan gratuito no incluye más modos personalizados.']; limGate(f, t[0], t[1], null, 'Mira un anuncio y suma 1 durante '+((adFeatureCfg(f)||{}).days||30)+' días.'); }
+function showSubModal(title, body){
+  var old = document.getElementById('info-modal'); if(old) old.remove();
+  var box = document.createElement('div'); box.className='conf-box'; box.id='info-modal';
+  box.innerHTML='<div class="conf-inner"><div class="serif" style="font-weight:700;font-size:17px;color:var(--ink);margin-bottom:10px;">'+esc(title)+'</div>'+
+    '<div style="font-size:13px;color:var(--ink-soft);line-height:1.6;margin-bottom:16px;">'+esc(body)+'</div>'+
+    '<button class="sbtn" style="width:100%;margin-bottom:8px;" onclick="document.getElementById(\'info-modal\').remove();openDonationInfo()">Suscribirme y apoyar la app</button>'+
+    '<button class="sbtn" style="width:100%;background:var(--bg);color:var(--ink-soft);border:1.5px solid var(--line);" onclick="document.getElementById(\'info-modal\').remove()">Ahora no</button></div>';
+  document.body.appendChild(box);
+}
 // Aviso de tope: ofrece anuncio si se puede; si no, solo informa (y menciona la suscripción).
 function limGate(f, title, body, then, extraText){
   if(f && adOffered(f)) showAdOfferModal(f, title, body, then, extraText);
+  else if(limOn()) showSubModal(title, body+' Con la suscripción no hay límite.');
   else showInfoModal(title, body+' Con la suscripción no hay límite.', 'Entendido');
 }
 // Checklist: 5 ítems; +5 con un anuncio solo para esa tarea (marca adCl). Las copias vuelven a 5.
@@ -10775,6 +10816,15 @@ var COL_TYPES = [['libro','Lectura','Lectura'],['pelicula','Películas','Pelícu
 // Los datos guardan type (libro/pelicula/serie…); la interfaz los agrupa: Lectura (libro, paper…) y Cine (película, serie).
 var COL_GROUPS = [['lectura','Lectura',['libro']],['cine','Cine',['pelicula','serie']],['museo','Museos',['museo']],['otro','Otros',['otro']]];
 var COL_SUBS = [['libro','Libro'],['paper','Paper'],['articulo','Artículo'],['comic','Cómic']];
+var COL_CINE = [['pelicula','Película'],['serie','Serie'],['anime','Anime'],['documental','Documental']];
+function colCineSub(it){ var v = it.sub; if(COL_CINE.some(function(q){return q[0]===v;})) return v; return it.type==='serie' ? 'serie' : 'pelicula'; }
+function colCineSet(v){ CI.d.sub = v; CI.d.type = (v==='serie'||v==='anime') ? 'serie' : 'pelicula'; }
+var COL_MESES = ['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+function colMesTxt(m){ var a = String(m||'').match(/^(\d{4})-(\d{2})/); return a ? COL_MESES[+a[2]-1]+' '+a[1] : ''; }
+function colSeenOf(it){ return it.seenM || (it.status==='listo' && it.end ? String(it.end).slice(0,7) : ''); }
+function colSeenLabel(d){ return d.type==='libro' ? 'Mes en que lo leíste' : (d.type==='pelicula'||d.type==='serie' ? 'Mes en que lo viste' : (d.type==='museo' ? 'Mes de la visita' : 'Mes')); }
+function colSeenHTML(d){ return '<input type="month" class="finp" value="'+esc(colSeenOf(d))+'" onchange="colSetSeen(this.value)" style="margin:0;max-width:200px;"/>'; }
+function colSetSeen(v){ var d = CI.d; d.seenM = v||''; if(v){ if(!d.end || String(d.end).slice(0,7)!==v) d.end = v+'-15'; if(d.status!=='listo') d.status = 'listo'; } if(CI.mode==='ficha'){ colSave(true); colFichaDraw(); } else colItemDraw(); }
 var COL_OTRO = ['otro','Otros',['otro']];
 function colGroupOf(type){ return (COL_GROUPS.find(function(g){return g[2].indexOf(type)>=0;})||COL_OTRO); }
 var COL_CUSTOM_COLS = ['#2f9e8f','#d9822b','#8a63d2','#c24d6a','#3f7fbf','#7a9a2e'];
@@ -10788,7 +10838,7 @@ function colRebuild(){
   cu.forEach(function(c){ COL_GROUPS.push([c.id,c.name,[c.id]]); COL_TYPES.push([c.id,c.name,c.name]); COL_COLORS[c.id] = c.color||'#2f9e8f'; COL_GROUP_ICO[c.id] = 'star'; COL_CAT_SUB[c.id] = 'Tu categoría'; });
   if(!cu.length || hasOtro) COL_GROUPS.push(COL_OTRO);
 }
-function colSubLabel(it){ if(it.type==='libro'){ var x=COL_SUBS.find(function(q){return q[0]===(it.sub||'libro');}); return x?x[1]:'Libro'; } var t=COL_TYPES.find(function(q){return q[0]===it.type;}); return t?t[2]:''; }
+function colSubLabel(it){ if(it.type==='pelicula'||it.type==='serie'){ var c0=COL_CINE.find(function(q){return q[0]===colCineSub(it);}); return c0?c0[1]:''; } if(it.type==='libro'){ var x=COL_SUBS.find(function(q){return q[0]===(it.sub||'libro');}); return x?x[1]:'Libro'; } var t=COL_TYPES.find(function(q){return q[0]===it.type;}); return t?t[2]:''; }
 var COL_STATUS = [['pend','Pendiente'],['curso','En curso'],['listo','Terminado']];
 function colLive(){ try{ colRebuild(); }catch(e){} return (S.collection||[]).filter(function(x){return !x.del;}); }
 function colItem(id){ return (S.collection||[]).find(function(x){return x.id===id && !x.del;})||null; }
@@ -10798,7 +10848,7 @@ function mergeCollection(cloud){
   (cloud.collection||[]).forEach(function(c){ var l = map[c.id]; if(!l || (c.updatedAt||0) > (l.updatedAt||0)) map[c.id] = c; });
   S.collection = Object.keys(map).map(function(k){return map[k];});
 }
-var COL = {type:'libro', open:null, view:'lista', range:'year'};
+var COL = {type:'libro', sub:'', open:null, view:'lista', range:'year'};
 var COL_COLORS = {libro:'#7a6ad8',pelicula:'#d86a8a',serie:'#4a9cf7',museo:'#c48a12',otro:'#7d8a96'};
 function colRowHTML(){
   var lk = featureLocked('coleccion'), live = colLive();
@@ -10886,18 +10936,20 @@ function colCoverHTML(it, w, h){
 function colDraw(){
   var ov = document.getElementById('col-view'); if(!ov) return;
   var all = colLive(), en = colEnabled(); if(!en.some(function(g){return g[2].indexOf(COL.type)>=0;})) COL.type = en[0][2][0];
-  var G = colGroupOf(COL.type), list = all.filter(function(x){return G[2].indexOf(x.type)>=0;}).sort(function(a,b){ var o={curso:0,pend:1,listo:2}; return (o[a.status]-o[b.status]) || (b.updatedAt||0)-(a.updatedAt||0); });
+  var G = colGroupOf(COL.type), list = all.filter(function(x){return G[2].indexOf(x.type)>=0;}).filter(function(x){ if(!COL.sub) return true; return G[0]==='cine' ? colCineSub(x)===COL.sub : (G[0]==='lectura' ? (x.sub||'libro')===COL.sub : true); }).sort(function(a,b){ var o={curso:0,pend:1,listo:2}; return (o[a.status]-o[b.status]) || (b.updatedAt||0)-(a.updatedAt||0); });
   var tabs = '<div style="display:flex;align-items:center;gap:22px;border-bottom:1px solid var(--line-soft);margin:0 0 12px;overflow-x:auto;">'+
-    (en.length>1 ? en.map(function(g){ var on = G[0]===g[0]; return '<button onclick="COL.type=\''+g[2][0]+'\';colDraw()" style="background:none;border:none;border-bottom:3px solid '+(on?'var(--accent)':'transparent')+';margin-bottom:-1px;padding:11px 0 10px;font-size:14px;font-weight:'+(on?800:600)+';color:'+(on?'var(--ink)':'var(--muted)')+';cursor:pointer;font-family:Inter,sans-serif;white-space:nowrap;">'+g[1]+'</button>'; }).join('') : '<span style="padding:11px 0 10px;font-size:14px;font-weight:800;color:var(--ink);border-bottom:3px solid var(--accent);margin-bottom:-1px;">'+G[1]+'</span>')+
+    (en.length>1 ? en.map(function(g){ var on = G[0]===g[0]; return '<button onclick="COL.type=\''+g[2][0]+'\';COL.sub=\'\';colDraw()" style="background:none;border:none;border-bottom:3px solid '+(on?'var(--accent)':'transparent')+';margin-bottom:-1px;padding:11px 0 10px;font-size:14px;font-weight:'+(on?800:600)+';color:'+(on?'var(--ink)':'var(--muted)')+';cursor:pointer;font-family:Inter,sans-serif;white-space:nowrap;">'+g[1]+'</button>'; }).join('') : '<span style="padding:11px 0 10px;font-size:14px;font-weight:800;color:var(--ink);border-bottom:3px solid var(--accent);margin-bottom:-1px;">'+G[1]+'</span>')+
     '<button onclick="openColCats()" aria-label="Categorías" style="margin-left:auto;background:none;border:none;color:var(--accent-text);font-size:22px;font-weight:600;cursor:pointer;padding:6px 0;line-height:1;">+</button></div>';
   var seg = '<div style="display:flex;gap:4px;margin-bottom:12px;background:var(--bg);border-radius:12px;padding:3px;">'+[['lista','Lista'],['stats','Estadísticas']].map(function(v){ var on=COL.view===v[0]; return '<button onclick="COL.view=\''+v[0]+'\';colDraw()" style="flex:1;height:34px;border-radius:9px;font-size:13px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;border:none;background:'+(on?'var(--paper)':'transparent')+';box-shadow:'+(on?'0 1px 3px rgba(0,0,0,.14)':'none')+';color:'+(on?'var(--ink)':'var(--muted)')+';">'+v[1]+'</button>'; }).join('')+'</div>';
   var body;
   if(COL.view==='stats') body = colStatsHTML(G, list);
   else {
-    body = (list.map(function(it){
+    var _subs = G[0]==='cine' ? COL_CINE : (G[0]==='lectura' ? COL_SUBS : null), _allG = all.filter(function(x){return G[2].indexOf(x.type)>=0;});
+    var _subBar = (_subs && _allG.length) ? '<div style="display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;">'+[['','Todo']].concat(_subs.filter(function(q){ return _allG.some(function(x){ return (G[0]==='cine'?colCineSub(x):(x.sub||'libro'))===q[0]; }); })).map(function(q){ var on=(COL.sub||'')===q[0]; return '<button onclick="COL.sub=\''+q[0]+'\';colDraw()" style="flex-shrink:0;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:'+(on?800:600)+';cursor:pointer;font-family:Inter,sans-serif;border:1.5px solid '+(on?'var(--accent)':'var(--line)')+';background:'+(on?'var(--accent-bg)':'transparent')+';color:'+(on?'var(--accent-text)':'var(--ink-soft)')+';">'+q[1]+'</button>'; }).join('')+'</div>' : '';
+    body = _subBar + (list.map(function(it){
       var st = COL_STATUS.find(function(x){return x[0]===it.status;}), q = (it.quotes||[]).length, pg = it.pages>0 ? Math.round(Math.min(it.pagesRead||0,it.pages)/it.pages*100) : null;
       return '<div onclick="openColItem(\''+it.id+'\')" style="display:flex;gap:12px;align-items:center;background:var(--bg);border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer;">'+colCoverHTML(it,42,62)+'<div style="flex:1;min-width:0;"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;"><span style="font-weight:700;font-size:14px;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(it.title)+'</span><span style="font-size:11px;color:var(--muted);flex-shrink:0;">'+esc(st?st[1]:'')+'</span></div>'+
-        '<div style="font-size:11.5px;color:var(--muted);margin-top:2px;">'+(G[0]==='lectura'||G[0]==='cine'?esc(colSubLabel(it))+' · ':'')+(it.author?esc(it.author)+' · ':'')+(it.rating?'★'.repeat(it.rating)+' · ':'')+(q?q+' cita'+(q===1?'':'s'):(G[0]==='cine'?(it.note?'con reseña':'sin reseña'):'sin citas'))+(pg!=null&&it.status==='curso'?' · '+pg+'%':'')+'</div></div></div>';
+        '<div style="font-size:11.5px;color:var(--muted);margin-top:2px;">'+(G[0]==='lectura'||G[0]==='cine'?esc(colSubLabel(it))+' · ':'')+(it.author?esc(it.author)+' · ':'')+(it.rating?'★'.repeat(it.rating)+' · ':'')+(q?q+' cita'+(q===1?'':'s'):(G[0]==='cine'?(it.note?'con reseña':'sin reseña'):'sin citas'))+(pg!=null&&it.status==='curso'?' · '+pg+'%':'')+(colSeenOf(it)&&it.status==='listo'?' · '+colMesTxt(colSeenOf(it)):'')+'</div></div></div>';
     }).join('') || '<div style="font-size:12.5px;color:var(--muted);text-align:center;padding:22px 0;line-height:1.6;">Aún no hay nada aquí.</div>')+
     '<button class="sbtn" style="width:100%;margin-top:6px;" onclick="openColItem(null)">+ Agregar</button>';
   }
@@ -11183,7 +11235,7 @@ function colFichaDraw(){
     '<div style="display:flex;gap:14px;align-items:flex-start;">'+colCoverHTML(d,72,108)+'<div style="flex:1;min-width:0;"><div class="serif" style="font-weight:700;font-size:19px;line-height:1.25;overflow-wrap:anywhere;">'+esc(d.title)+'</div>'+
       '<div style="font-size:12.5px;color:var(--muted);margin-top:3px;">'+(d.author?esc(d.author)+' · ':'')+esc(colSubLabel(d))+'</div>'+
       '<button onclick="colItemEdit()" style="margin-top:8px;background:none;border:none;padding:0;color:var(--accent-text);font-size:12.5px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">Editar datos</button></div></div>'+
-    lbl('Estado')+'<div id="cf-status" style="display:flex;gap:6px;flex-wrap:wrap;">'+colFichaStatusHTML()+'</div><div id="cf-prog">'+colFichaProgHTML()+'</div>'+
+    lbl('Estado')+'<div id="cf-status" style="display:flex;gap:6px;flex-wrap:wrap;">'+colFichaStatusHTML()+'</div><div id="cf-prog">'+colFichaProgHTML()+'</div>'+lbl(colSeenLabel(d))+colSeenHTML(d)+
     lbl('Mi valoración')+'<div id="cf-stars" style="display:flex;gap:6px;">'+colFichaStarsHTML()+'</div>'+
     '<details class="st-adv" style="margin-top:8px;"'+((d.crit||[]).length?' open':'')+'><summary>Valoración detallada <span style="font-weight:500;color:var(--muted);font-size:11.5px;">· opcional</span></summary><div style="padding:4px 0 8px;">'+colCritHTML(d,'ciCritSet','ciCritDel','ciCritAdd','ciCritNew','ci-cn')+'</div></details>'+
     lbl(isCine?'Reseña':'Comentario')+'<div id="cf-note">'+colNoteViewHTML()+'</div>'+
@@ -11201,11 +11253,12 @@ function colItemDraw(){
   var h = '<div class="sheet"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span class="serif" style="font-weight:700;font-size:18px;">'+(CI.id?'Editar datos':'Agregar')+'</span><button onclick="colItemBack()" style="background:none;border:none;font-size:24px;color:var(--muted);cursor:pointer;line-height:1;">×</button></div>'+
     '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">'+colEnabled().concat(COL_GROUPS.filter(function(g){return g[2].indexOf(d.type)>=0 && colEnabled().indexOf(g)<0;})).map(function(g){return chip(g[2].indexOf(d.type)>=0, g[1], 'CI.d.type=\''+g[2][0]+'\';colItemDraw()');}).join('')+'</div>'+
     (isBook?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">'+COL_SUBS.map(function(x){return chip((d.sub||'libro')===x[0], x[1], 'CI.d.sub=\''+x[0]+'\';colItemDraw()');}).join('')+'</div>':'')+
-    (isCine?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">'+[['pelicula','Película'],['serie','Serie']].map(function(x){return chip(d.type===x[0], x[1], 'CI.d.type=\''+x[0]+'\';colItemDraw()');}).join('')+'</div>':'')+
+    (isCine?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">'+COL_CINE.map(function(x){return chip(colCineSub(d)===x[0], x[1], 'colCineSet(\''+x[0]+'\');colItemDraw()');}).join('')+'</div>':'')+
     '<div style="display:flex;gap:12px;align-items:center;margin-bottom:10px;">'+colCoverHTML(d,64,96)+'<div style="flex:1;display:flex;flex-direction:column;gap:6px;"><div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;">Portada <span style="font-weight:500;text-transform:none;letter-spacing:0;">· opcional</span></div><div style="display:flex;gap:6px;"><label class="cbtn" style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;margin:0;">'+ico('camera',16,1.8)+'Cámara<input type="file" accept="image/*" capture="environment" onchange="colCoverPick(this)" style="display:none;"/></label><label class="cbtn" style="flex:1;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;margin:0;">'+ico('folder',16,1.8)+'Galería<input type="file" accept="image/*" onchange="colCoverPick(this)" style="display:none;"/></label></div>'+(d.cover?'<button onclick="CI.d.cover=\'\';colItemDraw()" style="background:none;border:none;color:var(--muted);font-size:12px;cursor:pointer;text-align:left;padding:0;">Quitar portada</button>':'')+'</div></div>'+
     '<input id="ci-title" class="finp" placeholder="Título" maxlength="90" value="'+esc(d.title)+'" oninput="CI.d.title=this.value"/>'+
     '<input class="finp" placeholder="'+(isBook?'Autor':(d.type==='museo'?'Ciudad o lugar':(isCine?'Director o creador':'Autor o creador (opcional)')))+'" maxlength="60" value="'+esc(d.author)+'" oninput="CI.d.author=this.value"/>'+
     lbl('Estado')+'<div style="display:flex;gap:6px;flex-wrap:wrap;">'+COL_STATUS.map(function(x){return chip(d.status===x[0], x[1], 'CI.d.status=\''+x[0]+'\';colItemDraw()');}).join('')+'</div>'+
+    ((d.status==='listo'||d.seenM)?lbl(colSeenLabel(d))+colSeenHTML(d):'')+
     (isBook?'<div style="display:flex;gap:10px;margin-top:4px;"><label style="flex:1;font-size:11.5px;color:var(--muted);">Páginas<input class="finp" type="number" inputmode="numeric" value="'+esc(d.pages)+'" oninput="CI.d.pages=this.value"/></label><label style="flex:1;font-size:11.5px;color:var(--muted);">Leídas<input class="finp" type="number" inputmode="numeric" value="'+esc(d.pagesRead)+'" oninput="CI.d.pagesRead=this.value"/></label></div>':'')+
     (CI.mode==='full'?(lbl(isCine?'Reseña':'Nota')+'<textarea class="finp" rows="'+(isCine?3:2)+'" maxlength="1500" placeholder="'+(isCine?'¿Qué te pareció?':'Opcional')+'" oninput="CI.d.note=this.value" style="width:100%;box-sizing:border-box;">'+esc(d.note||'')+'</textarea>'+
     (isCine&&(d.note||'').trim()?'<button class="cbtn" style="width:100%;margin-top:8px;" onclick="openReviewCard()">Reseña como imagen</button>':'')+
@@ -19270,6 +19323,7 @@ function moveTaskToNextDay(id){
     return;
   }
   var nextDay = (t.day + 1) % 7;
+  if(!taskRoomOn(nextDay, t.id)){ taskCapHit(null, function(){ moveTaskToNextDay(id); }); return; }
   t.day = nextDay;
   t.done = false; t.prog = 0;
   saveState();render();
@@ -19284,6 +19338,7 @@ function moveTaskToDayWeek(id){
     if(!days.length) return;
     var dst = days[0], home = (t.homeDay!=null) ? t.homeDay : t.day;
     if(dst===t.day){ return; }
+    if(dst!==home && !taskRoomOn(dst, t.id)){ taskCapHit(null, function(){ moveTaskToDayWeek(id); }); return; }
     t.homeDay = home; t.weekMoveKey = weekCycleId(new Date());
     t.day = dst;
     if(dst===home){ delete t.homeDay; delete t.weekMoveKey; }
@@ -19308,6 +19363,7 @@ function moveTaskToDay(id){
   if(!t) return;
   showDayPickerModal('¿A qué día quieres mover esta tarea?', false, function(days){
     if(days.length){
+      if(days[0]!==t.day && !taskRoomOn(days[0], t.id)){ taskCapHit(null, function(){ moveTaskToDay(id); }); return; }
       t.day = days[0];
       t.date = null; // pasa a ser recurrente en ese día de la semana
       t.done = false; t.prog = 0;
@@ -19341,6 +19397,7 @@ function duplicateTaskToNextDay(id){
     return;
   }
   var nextDay = (t.day + 1) % 7;
+  if(!taskRoomOn(nextDay)){ taskCapHit(null, function(){ duplicateTaskToNextDay(id); }); return; }
   var copy = Object.assign({}, JSON.parse(JSON.stringify(t)), {id:uid(), day:nextDay, done:false, prog:0});
   copy.checklist = (t.checklist||[]).map(function(i){return Object.assign({},i,{id:uid(),done:false});}); delete copy.adCl;
   S.tasks.push(copy);
@@ -24166,7 +24223,7 @@ var TPL = {templateId:null, name:'', tasks:[], currentDay:0};
 function newTemplate(){
   // Verificar límite de plantillas (free)
   if(!isPremium() && (S.templates||[]).length >= freeLim('templates')){
-    showInfoModal('Límite alcanzado', freeLim('templates')===0 ? 'Guardar plantillas es parte de la suscripción.' : 'En el plan gratuito puedes crear hasta '+FREE_LIMITS.templates+' plantillas.','Entendido');
+    if(limOn()) slotAdAsk('template_slot'); else showInfoModal('Límite alcanzado', 'En el plan gratuito puedes crear hasta '+FREE_LIMITS.templates+' plantillas.','Entendido');
     return;
   }
   TPL = {
@@ -24472,7 +24529,7 @@ function setWeekTemplate(weekKey, tplId){
 var SWT = null;
 function openSaveWeekAsTemplateModal(){
   if(!isPremium() && (S.templates||[]).length >= freeLim('templates')){
-    showInfoModal('Límite alcanzado', freeLim('templates')===0 ? 'Guardar plantillas es parte de la suscripción.' : 'En el plan gratuito puedes crear hasta '+FREE_LIMITS.templates+' plantillas.','Entendido');
+    if(limOn()) slotAdAsk('template_slot'); else showInfoModal('Límite alcanzado', 'En el plan gratuito puedes crear hasta '+FREE_LIMITS.templates+' plantillas.','Entendido');
     return;
   }
   SWT = {onlyCrucial:false, onlyRecurring:true, includeLinks:false, name:'Semana actual'};
@@ -25762,7 +25819,7 @@ function qcCreate(){
   var task = qcBuildTask(r);
   var count = S.tasks.filter(function(x){return x.period==='dia' && x.day===task.day;}).length;
   var limit = (currentTaskLimits()||{}).dia || 999;
-  if(count>=limit){ showInfoModal(TEXTS.tasksLimitTitle,TEXTS.tasksLimitBody,TEXTS.tasksLimitButton); return; }
+  if(count>=limit){ taskCapHit(null, function(){ qcCreate(); }); return; }
   S.tasks.push(task);
   removeOverlay('qc-ov');
   saveState(); try{ checkMedals(); }catch(e){}
@@ -25849,7 +25906,7 @@ function qwSave(){
   var text = (QW.text||'').trim(); if(!text){ var i = document.getElementById('qw-text'); if(i){ i.style.borderBottomColor='var(--bad)'; i.focus(); } return; }
   var d = weekDayKeys().find(function(x){return x.key===QW.key;}) || weekDayKeys()[0];
   var count = S.tasks.filter(function(x){return x.period==='dia' && x.day===d.idx;}).length, limit = (currentTaskLimits()||{}).dia || 999;
-  if(count>=limit){ showInfoModal(TEXTS.tasksLimitTitle,TEXTS.tasksLimitBody,TEXTS.tasksLimitButton); return; }
+  if(count>=limit){ taskCapHit(null, function(){ qwSave(); }); return; }
   S.tasks.push({id:uid(), text:text, done:false, period:'dia', day:d.idx, date:d.key, qty:1, prog:0, checklist:[], links:{}, crucial:!!QW.crucial, linkMode:'unit', categoryId:null, hora:QW.hora||null, duracion:60, notif:null});
   saveState(); try{ checkMedals(); }catch(e){} removeOverlay('qw-ov'); render(); playSound('add'); toast('✓ Tarea para '+(d.label==='Hoy'||d.label==='Mañana'?d.label.toLowerCase():'el '+d.label.toLowerCase()));
 }
@@ -25949,7 +26006,7 @@ function openQuickAdd(regId){
       '<button onclick="closeQuickAdd();S.tab=\'proyectos\';S._projView=\'reg\';render();openRegEditor(null)" style="width:100%;background:var(--accent);color:#fff;border:none;border-radius:12px;padding:13px;font-size:14px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">Crear un registro</button></div>';
   } else {
     var pick = regById(regId) || regById(S._qaReg) || regs.filter(function(r){return r.kind==='finance';})[0] || regs[0];
-    QA = {regId:pick.id, dir:'out', status:'done', date:todayStr(), label:'', amount:'', values:{}, axes:[]};
+    QA = {regId:pick.id, catId:null, dir:'out', status:'done', date:todayStr(), label:'', amount:'', values:{}, axes:[]};
     ov.innerHTML = '<div class="sheet" id="qa-sheet">'+qaBodyHTML()+'</div>';
   }
   document.body.appendChild(ov);
@@ -25957,11 +26014,12 @@ function openQuickAdd(regId){
 }
 function closeQuickAdd(){ removeOverlay('quick-add'); }
 function qaBodyHTML(){
+  if(QA.regId==='__col') return qaColHTML();
   var reg = regById(QA.regId), regs = regList().filter(function(r){return r.kind!=='cycle';});
   var chips = '<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;margin-bottom:4px;">'+regs.map(function(r){
     var on = r.id===reg.id;
     return '<button onclick="qaSelectReg(\''+r.id+'\')" style="flex-shrink:0;display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:16px;border:1.5px solid '+(on?r.color:'var(--line)')+';background:'+(on?r.color+'22':'var(--paper)')+';color:'+(on?'var(--ink)':'var(--muted)')+';font-size:12.5px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;white-space:nowrap;">'+regIcon(r)+' '+esc(r.name)+'</button>';
-  }).join('')+'</div>';
+  }).join('')+(featureLocked('coleccion')?'':'<button onclick="qaSelectReg(\'__col\')" style="flex-shrink:0;padding:7px 12px;border-radius:16px;border:1.5px dashed var(--line);background:var(--paper);color:var(--muted);font-size:12.5px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">+ Libro, película…</button>')+'</div>';
   var rec = qaRecents(reg); QA._recents = rec;
   var recHTML = rec.length ? '<div style="font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:6px 0 6px;">Recientes</div><div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;margin-bottom:4px;">'+rec.map(function(e,i){
     var sub = reg.kind==='finance' ? (e.dir==='in'?'+':'−')+fmtMoney(e.amount,reg.currency).replace('−','') : (reg.metrics||[]).filter(function(m){return e.values&&e.values[m.id]!=null;}).map(function(m){return fmtNum(e.values[m.id])+(m.unit?' '+esc(m.unit):'');}).join(' · ');
@@ -25973,7 +26031,8 @@ function qaBodyHTML(){
   var dateRow = '<div style="margin:12px 0 0;">'+dateFieldHTML('qa-date', QA.date, false, false)+'</div>';
   var save = function(label){ return '<button onclick="qaSave()" style="width:100%;margin-top:14px;background:var(--accent);color:#fff;border:none;border-radius:12px;padding:14px;font-size:15px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">'+label+'</button>'; };
   if(reg.kind==='finance'){
-    return head+chips+dirSegHTML('qa-dir-seg', QA.dir, 'qaDir')+recHTML+
+    return head+chips+dirSegHTML('qa-dir-seg', QA.dir, 'qaDir')+
+      '<div style="font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:12px 0 6px;">Categoría</div><div id="qa-cats">'+qaCatsHTML()+'</div>'+
       '<input id="qa-amount" class="finp" type="text" inputmode="decimal" placeholder="Monto" value="'+esc(QA.amount)+'" oninput="QA.amount=this.value" style="font-size:24px;font-weight:700;margin:10px 0 8px;"/>'+
       '<input id="qa-label" class="finp" type="text" autocomplete="off" placeholder="Concepto (opcional)" value="'+esc(QA.label)+'" oninput="QA.label=this.value;sugUpdate(\'qa-label\')" onfocus="sugUpdate(\'qa-label\')" style="margin:0 0 8px;"/>'+dl+
       dateRow+'<div style="margin-top:10px;">'+mSegHTML('qa-st-seg',[['done','Ya ocurrió'],['expected','Esperado']], QA.status,'qaStatus')+'</div>'+save('Guardar');
@@ -25990,8 +26049,54 @@ function qaBodyHTML(){
     qaAxesHTML()+dateRow+save('Guardar');
 }
 function qaRefresh(){ var sh=document.getElementById('qa-sheet'); if(sh){ var d=document.getElementById('qa-date'); if(d) QA.date=d.value||QA.date; sh.innerHTML=qaBodyHTML(); } }
-function qaSelectReg(id){ var d=document.getElementById('qa-date'); if(d) QA.date=d.value||QA.date; QA.regId=id; QA.label=''; QA.amount=''; QA.values={}; QA.axes=[]; S._qaReg=id; qaRefresh(); setTimeout(function(){ var a=document.getElementById('qa-amount')||document.getElementById('qa-label'); if(a&&a.focus) a.focus(); },60); }
-function qaDir(k){ QA.dir=k; mRefreshSeg('qa-dir-seg',k); }
+function qaSelectReg(id){ var d=document.getElementById('qa-date'); if(d) QA.date=d.value||QA.date; QA.regId=id; QA.catId=null; QA._catNew=false; QA.label=''; QA.amount=''; QA.values={}; QA.axes=[]; S._qaReg=id; qaRefresh(); setTimeout(function(){ var a=document.getElementById('qa-amount')||document.getElementById('qa-label'); if(a&&a.focus) a.focus(); },60); }
+function qaColChips(){
+  var regs = regList().filter(function(r){return r.kind!=='cycle';});
+  return '<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;margin-bottom:4px;">'+regs.map(function(r){ return '<button onclick="qaSelectReg(\''+r.id+'\')" style="flex-shrink:0;display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:16px;border:1.5px solid var(--line);background:var(--paper);color:var(--muted);font-size:12.5px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">'+esc(r.name)+'</button>'; }).join('')+'<button style="flex-shrink:0;padding:7px 12px;border-radius:16px;border:1.5px solid var(--accent);background:var(--accent-bg);color:var(--ink);font-size:12.5px;font-weight:700;font-family:Inter,sans-serif;">Libro, película…</button></div>';
+}
+function qaColHTML(){
+  if(!QA.col) QA.col = {g:'lectura', sub:'libro', title:'', author:'', status:'listo', seen:todayStr().slice(0,7)};
+  var c = QA.col, chip = function(on, t, call){ return '<button type="button" onclick="'+call+'" style="padding:7px 12px;border:1.5px solid '+(on?'var(--accent)':'var(--line)')+';background:'+(on?'var(--accent-bg)':'transparent')+';color:'+(on?'var(--accent-text)':'var(--ink-soft)')+';border-radius:6px;font-size:12.5px;font-weight:'+(on?800:600)+';cursor:pointer;font-family:Inter,sans-serif;">'+t+'</button>'; };
+  var lbl = function(t){ return '<div style="font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:12px 0 6px;">'+t+'</div>'; };
+  var groups = [['lectura','Lectura'],['cine','Cine'],['museo','Museos'],['otro','Otros']];
+  var subs = c.g==='lectura' ? COL_SUBS : (c.g==='cine' ? COL_CINE : null);
+  var head = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><span class="serif" style="font-weight:700;font-size:19px;">Anotar</span><button onclick="closeQuickAdd()" style="background:none;border:none;font-size:24px;color:var(--muted);cursor:pointer;line-height:1;">×</button></div>';
+  return head+qaColChips()+
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;">'+groups.map(function(g){ return chip(c.g===g[0], g[1], "qaColSet('g','"+g[0]+"')"); }).join('')+'</div>'+
+    (subs?'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">'+subs.map(function(x){ return chip(c.sub===x[0], x[1], "qaColSet('sub','"+x[0]+"')"); }).join('')+'</div>':'')+
+    '<input id="qa-ctitle" class="finp" placeholder="Título" maxlength="90" value="'+esc(c.title)+'" oninput="QA.col.title=this.value" style="margin:12px 0 8px;"/>'+
+    '<input class="finp" placeholder="'+(c.g==='cine'?'Director o creador (opcional)':(c.g==='lectura'?'Autor (opcional)':'Autor o lugar (opcional)'))+'" maxlength="60" value="'+esc(c.author)+'" oninput="QA.col.author=this.value" style="margin:0 0 4px;"/>'+
+    lbl('Estado')+'<div style="display:flex;gap:6px;flex-wrap:wrap;">'+COL_STATUS.map(function(x){ return chip(c.status===x[0], x[1], "qaColSet('status','"+x[0]+"')"); }).join('')+'</div>'+
+    (c.status==='listo'?lbl(c.g==='lectura'?'Mes en que lo leíste':(c.g==='cine'?'Mes en que lo viste':'Mes'))+'<input type="month" class="finp" value="'+esc(c.seen||'')+'" onchange="QA.col.seen=this.value" style="margin:0;max-width:200px;"/>':'')+
+    '<button onclick="qaColSave()" style="width:100%;margin-top:14px;background:var(--accent);color:#fff;border:none;border-radius:12px;padding:14px;font-size:15px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">Guardar</button>';
+}
+function qaColSet(k, v){
+  var c = QA.col; c[k] = v;
+  if(k==='g'){ c.sub = v==='lectura' ? 'libro' : (v==='cine' ? 'pelicula' : ''); }
+  var sh = document.getElementById('qa-sheet'); if(sh) sh.innerHTML = qaBodyHTML();
+}
+function qaColSave(){
+  var c = QA.col; if(!c) return; var t = (c.title||'').trim().slice(0,90); if(!t){ toast('Ponle un título'); return; }
+  var type = c.g==='lectura' ? 'libro' : (c.g==='cine' ? ((c.sub==='serie'||c.sub==='anime')?'serie':'pelicula') : (c.g==='museo' ? 'museo' : 'otro'));
+  var d = {id:uid(), type:type, title:t, author:(c.author||'').trim().slice(0,60), status:c.status, pages:'', pagesRead:'', rating:0, quotes:[], createdAt:Date.now(), updatedAt:Date.now()};
+  if(c.g==='lectura' && c.sub) d.sub = c.sub; if(c.g==='cine' && c.sub) d.sub = c.sub;
+  if(c.status==='listo'){ var m = c.seen || todayStr().slice(0,7); d.seenM = m; d.end = (m===todayStr().slice(0,7)) ? todayStr() : m+'-15'; }
+  if(c.status==='curso') d.start = todayStr();
+  if(!S.collection) S.collection = []; S.collection.push(d);
+  try{ chalSync(); }catch(e){} saveState(); closeQuickAdd(); try{ refreshRegViews(); if(document.getElementById('col-view')) colDraw(); }catch(e){} toast('✓ Anotado: '+t);
+}
+function qaDir(k){ QA.dir=k; if(QA.catId){ var cc = regCatById(regById(QA.regId), QA.catId); if(cc && cc.dir!==k && cc.dir!=='both') QA.catId = null; } var cb=document.getElementById('qa-cats'); if(cb) cb.innerHTML=qaCatsHTML(); mRefreshSeg('qa-dir-seg',k); }
+function qaCatsHTML(){
+  var reg = regById(QA.regId); if(!reg) return '';
+  var cats = regCats(reg, QA.dir), chip = function(on, t, call){ return '<button type="button" onclick="'+call+'" style="padding:6px 12px;border:1.5px solid '+(on?'var(--accent)':'var(--line)')+';background:'+(on?'var(--accent-bg)':'transparent')+';color:'+(on?'var(--accent-text)':'var(--ink-soft)')+';border-radius:6px;font-size:12px;font-weight:'+(on?800:600)+';cursor:pointer;font-family:Inter,sans-serif;">'+t+'</button>'; };
+  var html = '<div style="display:flex;flex-wrap:wrap;gap:6px;">'+chip(!QA.catId,'Sin categoría','qaCatPick(null)')+cats.map(function(c){ return chip(QA.catId===c.id, esc(c.name), "qaCatPick('"+c.id+"')"); }).join('')+
+    '<button type="button" onclick="qaCatNew()" style="padding:6px 12px;border:1.5px dashed var(--line);background:none;color:var(--accent-text);border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">+ Nueva</button></div>';
+  if(QA._catNew) html += '<div style="display:flex;gap:6px;margin-top:8px;"><input id="qa-catnew" class="finp" maxlength="24" placeholder="Nombre de la categoría" style="flex:1;margin:0;" onkeydown="if(event.key===\'Enter\'){event.preventDefault();qaCatAdd();}"/><button type="button" class="sbtn" style="padding:0 16px;" onclick="qaCatAdd()">Crear</button></div>';
+  return html;
+}
+function qaCatPick(id){ QA.catId = id; var b=document.getElementById('qa-cats'); if(b) b.innerHTML=qaCatsHTML(); }
+function qaCatNew(){ QA._catNew = !QA._catNew; var b=document.getElementById('qa-cats'); if(b){ b.innerHTML=qaCatsHTML(); var i=document.getElementById('qa-catnew'); if(i) i.focus(); } }
+function qaCatAdd(){ var reg = regById(QA.regId), i = document.getElementById('qa-catnew'), v = i ? i.value.trim() : ''; if(!reg || !v){ toast('Escribe un nombre'); return; } var c = regCatEnsure(reg, v, QA.dir); if(!c) return; saveState(); QA._catNew = false; qaCatPick(c.id); }
 function qaStatus(k){ QA.status=k; mRefreshSeg('qa-st-seg',k); }
 function qaRecent(i){
   var e = (QA._recents||[])[i]; if(!e) return; var reg = regById(QA.regId);
@@ -26006,6 +26111,7 @@ function qaHabit(yes){
   habitSet(reg.id, d, yes); S._qaReg = reg.id; closeQuickAdd(); toast(yes?'Marcado: sí':'Marcado: no');
 }
 function qaSave(){
+  if(QA.regId==='__col') return qaColSave();
   var reg = regById(QA.regId); if(!reg) return;
   var date = (document.getElementById('qa-date')||{}).value || QA.date || todayStr();
   var label = (QA.label||'').trim();
@@ -26013,8 +26119,8 @@ function qaSave(){
   if(reg.kind==='finance'){
     var amt = parseNumInput(QA.amount);
     if(!(amt>0)){ toast('Escribe un monto'); return; }
-    entry.dir = QA.dir; entry.amount = amt; entry.status = QA.status; if(QA.status==='expected') entry.expectedAmount = amt;
-    msg = (QA.status==='expected'?'Esperado: ':'Anotado: ')+(label?label+' ':'')+(QA.dir==='in'?'+':'−')+fmtMoney(amt,reg.currency).replace('−','');
+    entry.dir = QA.dir; entry.amount = amt; entry.catId = QA.catId||null; entry.status = QA.status; if(QA.status==='expected') entry.expectedAmount = amt;
+    var _cn = (regCatById(reg,QA.catId)||{}).name||''; msg = (QA.status==='expected'?'Esperado: ':'Anotado: ')+((label||_cn)?(label||_cn)+' ':'')+(QA.dir==='in'?'+':'−')+fmtMoney(amt,reg.currency).replace('−','');
   } else {
     var vals = {}, any = false;
     (reg.metrics||[]).forEach(function(m){ var v = parseNumInput(QA.values[m.id]||''); if(!isNaN(v)){ vals[m.id]=v; any=true; } });
@@ -26039,7 +26145,7 @@ function openNew(period){
   var blockKey = isDia ? ('dia_'+dayIdx) : period;
   var blockUntil=S.taskBlocks[blockKey];
   if(blockUntil&&new Date(blockUntil)>new Date()){
-    showInfoModal(TEXTS.tasksLimitTitle,TEXTS.tasksLimitBody,TEXTS.tasksLimitButton);
+    taskCapHit(blockKey, function(){ openNew(period); });
     return;
   }
   // Check current count vs limit
@@ -26053,7 +26159,7 @@ function openNew(period){
     until.setDate(until.getDate()+TASK_BLOCK_DAYS);
     S.taskBlocks[blockKey]=until.toISOString();
     saveState();
-    showInfoModal(TEXTS.tasksLimitTitle,TEXTS.tasksLimitBody,TEXTS.tasksLimitButton);
+    taskCapHit(blockKey, function(){ openNew(period); });
     return;
   }
   M={isNew:true,task:{id:uid(),text:'',done:false,period:period,day:S.day,qty:1,prog:0,checklist:[],links:{},crucial:false,linkMode:'unit',categoryId:null,hora:null,duracion:60,notif:null},checklist:[],links:{},qty:1,hasQty:false,hasCL:false,clFresh:false,clRule:{mode:'all',k:2},hasTimer:false,timer:defaultTimerConfig(),hasDate:false,repeatEvery:0,oneShot:false,registryId:null,isEvent:false,crucial:false,linkMode:'unit',categoryId:null,moreOpen:false,hora:null,duracion:60,notif:null};
@@ -26069,7 +26175,7 @@ function openNewDatedTask(dateKey, opts){
   var blockKey = 'dia_'+wIdx;
   var blockUntil=S.taskBlocks[blockKey];
   if(blockUntil&&new Date(blockUntil)>new Date()){
-    showInfoModal(TEXTS.tasksLimitTitle,TEXTS.tasksLimitBody,TEXTS.tasksLimitButton);
+    taskCapHit(blockKey, function(){ openNewDatedTask(dateKey, opts); });
     return;
   }
   var count=S.tasks.filter(function(t){return t.period==='dia' && t.day===wIdx;}).length;
@@ -26079,7 +26185,7 @@ function openNewDatedTask(dateKey, opts){
     until.setDate(until.getDate()+TASK_BLOCK_DAYS);
     S.taskBlocks[blockKey]=until.toISOString();
     saveState();
-    showInfoModal(TEXTS.tasksLimitTitle,TEXTS.tasksLimitBody,TEXTS.tasksLimitButton);
+    taskCapHit(blockKey, function(){ openNewDatedTask(dateKey, opts); });
     return;
   }
   // opts: usado por openNewEvent() para preconfigurar el editor (hora por
@@ -29817,7 +29923,7 @@ function grmSetMedia(setId, media){
 function grmRemove(setId){ grmSetMedia(setId, null); } // el archivo se borra solo en la próxima limpieza si nadie más lo usa
 function grmPick(setId){
   var _cur = (M && M.timer && M.timer.sets || []).find(function(x){ return x.id===setId; });
-  if(!isPremium() && limOn() && !(_cur && _cur.media) && grmCount()>=LIM.demos){ limGate(null,'Demostraciones al máximo','Tu plan gratuito guarda hasta '+LIM.demos+' demostraciones (video o GIF).'); return; }
+  if(!isPremium() && limOn() && !(_cur && _cur.media) && grmCount()>=LIM.demos+3*adSlots('demo_slot')){ limGate('demo_slot','Demostraciones al máximo','Tu plan gratuito guarda hasta '+LIM.demos+' demostraciones (video o GIF).', null, 'Mira un anuncio y guarda 3 más durante '+((adFeatureCfg('demo_slot')||{}).days||30)+' días.'); return; }
   var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'video/*,image/gif,image/*';
   inp.style.display = 'none';
   inp.onchange = function(){
@@ -35731,7 +35837,7 @@ proCapturePendingFromURL();
 // Aquí se compara APP_VERSION con version.json (siempre pedido sin caché).
 // Los datos viven en localStorage/Firebase, que NO se tocan al recargar.
 // IMPORTANTE: al publicar una versión nueva, cambiar el número aquí Y en version.json.
-var APP_VERSION = '2026.11.26.226';
+var APP_VERSION = '2026.11.26.227';
 function checkForUpdate(){
   fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
     .then(function(r){ return r.json(); })
