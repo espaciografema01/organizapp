@@ -9543,13 +9543,65 @@ function pendWhen(e){
   if(d<=14) return {txt:REG_DOW[new Date(e.date+'T12:00:00').getDay()]+' '+fmtShortDate(e.date)+' · en '+d+(d===1?' día':' días'), col:'var(--muted)'};
   return {txt:fmtShortDate(e.date), col:'var(--muted)'};
 }
+function pendOccHTML(reg, e){
+  if(!(e.occ && e.occ.length>1)) return '';
+  var pl = e.clKind==='plan', cur = reg.currency;
+  var chips = e.occ.map(function(o){ return '<span style="display:inline-flex;gap:5px;align-items:baseline;font-size:11.5px;padding:3px 8px;border-radius:6px;background:var(--bg);border:1px solid var(--line);color:var(--ink);white-space:nowrap;"><b>'+esc(fmtShortDate(o.d))+'</b><span style="color:var(--muted);">'+(o.a?fmtMoney(o.a,cur):'')+'</span></span>'; }).join('');
+  var can = e.projClientId;
+  return '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px;">'+chips+'</div>'+
+    (can?'<button onclick="pendOccSheet(\''+reg.id+'\',\''+e.id+'\')" style="margin-top:7px;background:none;border:none;padding:2px 0;color:var(--accent-text);font-size:12px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">'+(pl?'Quitar una fecha…':'Elegir cuáles pagar…')+'</button>':'');
+}
+// Hoja para elegir fechas dentro de un bloque: pagar solo algunas (pendiente) o quitar una (previsto)
+function pendOccSheet(regId, entryId){
+  var reg = regById(regId), e = reg && regEntries(reg).find(function(x){return x.id===entryId;}); if(!e || !e.occ) return;
+  removeOverlay('pend-occ');
+  var pl = e.clKind==='plan', cur = reg.currency, ov = document.createElement('div'); ov.className='overlay'; ov.id='pend-occ';
+  ov.addEventListener('click',function(ev){ if(ev.target===ov) removeOverlay('pend-occ'); });
+  window._poc = {regId:regId, entryId:entryId, sel:{}};
+  var rows = e.occ.map(function(o,i){ return '<label style="display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line);cursor:pointer;"><input type="checkbox" onchange="pendOccTick('+i+',this.checked)" style="width:20px;height:20px;accent-color:var(--accent);flex-shrink:0;"/><span style="flex:1;font-size:14.5px;font-weight:600;color:var(--ink);">'+esc(fmtLongDateSafe(o.d))+'</span><span style="font-size:14px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;">'+(o.a?fmtMoney(o.a,cur):'')+'</span></label>'; }).join('');
+  ov.innerHTML = '<div class="sheet"><div style="display:flex;justify-content:space-between;align-items:flex-start;"><div><div class="serif" style="font-weight:700;font-size:19px;">'+(pl?'Fechas previstas':'Sesiones por cobrar')+'</div><div style="font-size:12.5px;color:var(--muted);margin-top:3px;">'+esc((e.label||'').split(' · ')[0])+' · '+(pl?'marca la que quieres quitar':'marca las que ya te pagaron')+'</div></div><button onclick="removeOverlay(\'pend-occ\')" style="background:none;border:none;font-size:24px;color:var(--muted);cursor:pointer;line-height:1;">×</button></div>'+
+    '<div style="margin-top:8px;">'+rows+'</div>'+
+    '<div id="poc-tot" style="font-size:13px;color:var(--muted);margin:12px 2px 10px;">Nada marcado</div>'+
+    '<div style="display:flex;gap:8px;"><button id="poc-go" onclick="pendOccApply()" disabled style="flex:1;background:'+(pl?'var(--bad)':'var(--accent)')+';color:#fff;border:none;border-radius:6px;padding:12px;font-size:13.5px;font-weight:800;cursor:pointer;font-family:Inter,sans-serif;opacity:.45;">'+(pl?'Quitar marcadas':'Registrar pago')+'</button><button onclick="removeOverlay(\'pend-occ\')" style="flex:1;background:none;border:1.5px solid var(--line);border-radius:6px;padding:12px;font-size:13.5px;font-weight:700;color:var(--ink);cursor:pointer;font-family:Inter,sans-serif;">Cancelar</button></div></div>';
+  document.body.appendChild(ov);
+}
+function fmtLongDateSafe(d){ try{ return REG_DOW[parseLocalDate(d).getDay()]+' '+fmtShortDate(d); }catch(_){ return d; } }
+function pendOccTick(i, on){
+  var w = window._poc; if(!w) return; if(on) w.sel[i]=1; else delete w.sel[i];
+  var reg = regById(w.regId), e = reg && regEntries(reg).find(function(x){return x.id===w.entryId;}); if(!e) return;
+  var ks = Object.keys(w.sel), tot = ks.reduce(function(a,k){ return a+(e.occ[k].a||0); },0), t = document.getElementById('poc-tot'), b = document.getElementById('poc-go');
+  if(t) t.innerHTML = ks.length ? '<b style="color:var(--ink);">'+ks.length+' marcada'+(ks.length===1?'':'s')+'</b> · '+fmtMoney(tot,reg.currency) : 'Nada marcado';
+  if(b){ b.disabled = !ks.length; b.style.opacity = ks.length?1:.45; }
+}
+function pendOccApply(){
+  var w = window._poc; if(!w) return;
+  var reg = regById(w.regId), e = reg && regEntries(reg).find(function(x){return x.id===w.entryId;}); if(!e) return;
+  var pr = clProjOfClient(e.projClientId), c = pr && clFindClient(pr.id, e.projClientId); if(!c){ toast('No encontré la ficha'); return; }
+  var picks = Object.keys(w.sel).map(function(k){ return e.occ[k]; });
+  if(e.clKind==='plan'){
+    picks.forEach(function(o){
+      var inOcc = clOccIn(c, o.d, o.d).length>0;
+      if(inOcc){ c.skipDates = (c.skipDates||[]).concat([o.d]); }
+      else { var mk = o.d.slice(0,7), pm = clPmOf(c,mk), pl = clPlan(c,mk); pm.exp = Math.max(0, pl.exp-1); }
+    });
+    pr.updatedAt = new Date().toISOString(); saveState(); clSyncAll(true); removeOverlay('pend-occ'); refreshRegViews(); try{ renderProjectContent(); }catch(_){}
+    toast(picks.length===1?'Fecha quitada':'Fechas quitadas'); return;
+  }
+  var byM = {}; picks.forEach(function(o){ var m = o.d.slice(0,7); (byM[m] = byM[m]||[]).push(o); });
+  Object.keys(byM).forEach(function(m){
+    var amt = byM[m].reduce(function(a,o){ return a+(o.a||0); },0), ids = byM[m].map(function(o){ return o.l; }).filter(Boolean);
+    var pay = clAddPay(c, pr, amt, todayStr()); pay.forMk = m; if(ids.length) pay.logIds = ids;
+  });
+  pr.updatedAt = new Date().toISOString(); saveState(); clSyncAll(true); removeOverlay('pend-occ'); refreshRegViews(); try{ renderProjectContent(); }catch(_){}
+  toast(picks.length===1?'Pago registrado · 1 sesión':'Pago registrado · '+picks.length+' sesiones');
+}
 function pendRowHTML(reg, e, showReg){
   var w = pendWhen(e), isIn = e.dir==='in';
   return '<div style="padding:11px 2px 12px;border-bottom:1px solid var(--line-soft);">'+
     '<div onclick="openExpectedQuick(\''+reg.id+'\',\''+e.id+'\')" style="display:flex;align-items:baseline;gap:10px;cursor:pointer;">'+
       '<div style="flex:1;min-width:0;font-size:14px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(e.label||e.taskName||(isIn?'Ingreso esperado':'Gasto esperado'))+'</div>'+
       '<span style="font-size:14px;font-weight:700;color:var(--ink);flex-shrink:0;">'+(isIn?'+':'−')+fmtMoney(e.amount,reg.currency).replace('−','')+'</span></div>'+
-    (e.occ && e.occ.length>1 ? '<div style="font-size:11.5px;color:var(--ink-soft);margin-top:3px;line-height:1.4;">'+e.occ.length+' fechas: '+esc(pendFmtOcc(e))+'</div>' : '')+
+    pendOccHTML(reg,e)+
     '<div style="font-size:11.5px;color:var(--muted);margin-top:4px;line-height:1.4;">'+(showReg?esc(reg.name)+' · ':'')+'<span style="color:'+w.col+';">'+w.txt+'</span>'+(e.postponedFrom&&e.postponedFrom!==e.date?' · Tarea del '+fmtShortDate(e.postponedFrom):'')+((e.remindAt&&!e.hold)?' · '+(pendSnoozed(e)?'<b style="color:var(--ink-soft);">pospuesto hasta el '+fmtShortDate(e.remindAt)+'</b>':'te avisé el '+fmtShortDate(e.remindAt)):'')+'</div>'+pendTagsHTML(e)+
     '<div style="display:flex;gap:8px;margin-top:9px;width:100%;box-sizing:border-box;">'+
       '<button onclick="'+(e.hold?'expUnhold':'openSnoozeMenu')+'(\''+reg.id+'\',\''+e.id+'\')" style="flex:1;min-width:0;background:none;border:1.5px solid var(--line);color:var(--ink-soft);border-radius:10px;padding:9px 8px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:Inter,sans-serif;display:flex;align-items:center;justify-content:center;gap:5px;">'+ico('clock',13,2)+''+(e.hold?'Volver a avisar':'Posponer')+'</button>'+
@@ -9639,6 +9691,7 @@ function pendTagsHTML(e){
   if(e.postponedFrom && !pendSnoozed(e)) tag('Dejado pendiente','#8a7a68');
   return t.length?'<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px;">'+t.join('')+'</div>':'';
 }
+var PEND_COL = {late:'#c0392b', today:'#e08a1e', week:'#2f80ed', next:'#6b5fa8', later:'#6f7f8c', plan:'#2e9a78', snz:'#9a8f84'};
 function pendGroupsHTML(list, showReg){
   var order=[['late','Vencidos'],['today','Hoy'],['week','Esta semana'],['next','Próxima semana'],['later','Más adelante'],['plan','Previsto'],['snz','Pospuestos']], g={};
   list.slice().sort(function(a,b){ var sa=pendSnoozed(a.e)?a.e.remindAt:a.e.date, sb=pendSnoozed(b.e)?b.e.remindAt:b.e.date; return sa.localeCompare(sb)||a.e.date.localeCompare(b.e.date); }).forEach(function(x){ var k=pendGroupKey(x.e); (g[k]=g[k]||[]).push(x); });
@@ -9646,7 +9699,8 @@ function pendGroupsHTML(list, showReg){
     var arr=g[k[0]]; if(!arr||!arr.length) return '';
     var tt=pendTotals(arr), cur=arr[0].reg.currency||'$';
     var sub = k[0]==='week' ? 'hasta el '+fmtShortDate(pendWeekEnd(0)) : (k[0]==='next' ? fmtShortDate(localDateStr(new Date(parseLocalDate(pendWeekEnd(0)).getTime()+86400000)))+' – '+fmtShortDate(pendWeekEnd(1)) : (k[0]==='snz' ? 'te los vuelvo a preguntar en su fecha de aviso' : (k[0]==='plan' ? 'sesiones que aún no se atienden: se cobran cuando ocurran' : '')));
-    return '<div style="margin:18px 0 2px;"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;"><span style="font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:'+(k[0]==='late'?'var(--bad)':'var(--muted)')+';">'+k[1]+' · '+arr.length+'</span><span style="font-size:11.5px;color:var(--muted);">'+(tt.inn?'<b style="color:var(--good);">+'+fmtMoney(tt.inn,cur)+'</b>':'')+(tt.inn&&tt.out?' · ':'')+(tt.out?'<b style="color:var(--bad);">−'+fmtMoney(tt.out,cur)+'</b>':'')+'</span></div>'+(sub?'<div style="font-size:11px;color:var(--muted-soft);margin-top:1px;">'+sub+'</div>':'')+'</div>'+arr.map(function(x){ return pendRowHTML(x.reg,x.e,showReg); }).join('');
+    var gc = PEND_COL[k[0]];
+    return '<div style="margin:20px 0 4px;border-left:4px solid '+gc+';padding-left:10px;"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;"><span style="display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:'+gc+';"><span style="width:8px;height:8px;border-radius:2px;background:'+gc+';"></span>'+k[1]+' · '+arr.length+'</span><span style="font-size:11.5px;color:var(--muted);">'+(tt.inn?'<b style="color:var(--good);">+'+fmtMoney(tt.inn,cur)+'</b>':'')+(tt.inn&&tt.out?' · ':'')+(tt.out?'<b style="color:var(--bad);">−'+fmtMoney(tt.out,cur)+'</b>':'')+'</span></div>'+(sub?'<div style="font-size:11px;color:var(--muted-soft);margin-top:1px;">'+sub+'</div>':'')+'</div>'+'<div style="border-left:4px solid '+gc+'33;padding-left:10px;margin-bottom:2px;">'+arr.map(function(x){ return pendRowHTML(x.reg,x.e,showReg); }).join('')+'</div>';
   }).join('');
 }
 function regPendingHTML(reg){
@@ -11041,7 +11095,7 @@ function colDraw(){
       return '<div onclick="openColItem(\''+it.id+'\')" style="display:flex;gap:12px;align-items:center;background:var(--bg);border-radius:12px;padding:10px 12px;margin-bottom:8px;cursor:pointer;">'+colCoverHTML(it,42,62)+'<div style="flex:1;min-width:0;"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline;"><span style="font-weight:700;font-size:14px;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(it.title)+'</span><span style="font-size:11px;color:var(--muted);flex-shrink:0;">'+esc(st&&!(it.type==='pelicula'||it.type==='serie')?st[1]:'')+'</span></div>'+
         '<div style="font-size:11.5px;color:var(--muted);margin-top:2px;">'+(G[0]==='lectura'||G[0]==='cine'?esc(colSubLabel(it))+' · ':'')+(it.author?esc(it.author)+' · ':'')+(it.rating?colRateShowHTML(it.rating)+' · ':'')+(q?q+' cita'+(q===1?'':'s'):(G[0]==='cine'?(it.note?'con reseña':'sin reseña'):'sin citas'))+(pg!=null&&it.status==='curso'?' · '+pg+'%':'')+(colSeenOf(it)&&it.status==='listo'?' · '+colMesTxt(colSeenOf(it)):'')+'</div></div></div>';
     }).join('') || '<div style="font-size:12.5px;color:var(--muted);text-align:center;padding:22px 0;line-height:1.6;">Aún no hay nada aquí.</div>')+
-    '<button class="sbtn" style="width:100%;margin-top:6px;" onclick="openColItem(null)">+ Agregar</button>';
+    '<button class="sbtn" style="width:100%;margin-top:6px;" onclick="openColItem(null)">+ Agregar</button>'+(G[0]==='lectura'&&list.length?'<div style="display:flex;gap:8px;margin-top:8px;"><button class="cbtn" style="flex:1;font-size:12.5px;" onclick="colApaExportAll()">Descargar citas y referencias</button><button class="cbtn" style="flex:1;font-size:12.5px;" onclick="colApaCopyAll()">Copiar referencias APA</button></div>':'');
   }
   brPutSheet(ov, '<div class="sheet"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span class="serif" style="font-weight:700;font-size:19px;">Colección</span><button onclick="removeOverlay(\'col-view\')" style="background:none;border:none;font-size:24px;color:var(--muted);cursor:pointer;line-height:1;">×</button></div>'+tabs+seg+body+'</div>');
 }
@@ -11329,7 +11383,7 @@ function colFichaDraw(){
     lbl('Mi valoración')+'<div id="cf-stars">'+colFichaStarsHTML()+'</div>'+
     '<details class="st-adv" style="margin-top:8px;"'+((d.crit||[]).length?' open':'')+'><summary>Valoración detallada <span style="font-weight:500;color:var(--muted);font-size:11.5px;">· opcional</span></summary><div style="padding:4px 0 8px;">'+colCritHTML(d,'ciCritSet','ciCritDel','ciCritAdd','ciCritNew','ci-cn')+'</div></details>'+
     lbl(isCine?'Reseña':'Comentario')+'<div id="cf-note">'+colNoteViewHTML()+'</div>'+
-    lbl('Citas (<span id="ci-qn">'+(d.quotes||[]).length+'</span>)')+'<div id="ci-quotes">'+colQuotesHTML()+'</div>'+
+    lbl('Citas (<span id="ci-qn">'+(d.quotes||[]).length+'</span>)')+'<div id="ci-quotes">'+colQuotesHTML()+'</div>'+colApaBtnHTML()+
     '<div style="display:flex;gap:8px;margin-top:8px;"><button class="cbtn" style="flex:1.2;" onclick="colQuoteOpen()">+ Añadir cita</button><button class="cbtn" style="flex:1;" onclick="colOcrOpen()">'+ico('camera',16,1.8)+' Desde foto</button></div>'+
     '<button type="button" onclick="openColPost()" style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:16px;padding:12px;border-radius:14px;border:1.5px solid var(--accent-soft);background:var(--accent-bg);color:var(--accent-text);font-size:13.5px;font-weight:800;cursor:pointer;font-family:Inter,sans-serif;">'+ico('share',17,1.8)+'Crear publicación para Instagram</button>'+
     '<button class="sbtn" style="width:100%;margin-top:14px;" onclick="colItemClose()">Listo</button></div>';
@@ -11355,12 +11409,137 @@ function colItemDraw(){
     (isCine&&(d.note||'').trim()?'<button class="cbtn" style="width:100%;margin-top:8px;" onclick="openReviewCard()">Reseña como imagen</button>':'')+
     lbl('Mi valoración')+colRateHTML('ci')+
     '<details class="st-adv" style="margin-top:10px;"'+((d.crit||[]).length?' open':'')+'><summary>Valoración detallada <span style="font-weight:500;color:var(--muted);font-size:11.5px;">· opcional</span></summary><div style="padding:4px 0 8px;">'+colCritHTML(d,'ciCritSet','ciCritDel','ciCritAdd','ciCritNew','ci-cn')+'</div></details>'+
-    lbl('Citas ('+(d.quotes||[]).length+')')+'<div id="ci-quotes">'+colQuotesHTML()+'</div>'+
+    lbl('Citas ('+(d.quotes||[]).length+')')+'<div id="ci-quotes">'+colQuotesHTML()+'</div>'+colApaBtnHTML()+
     '<div style="margin-top:8px;"><textarea id="ci-q" class="finp" rows="3" placeholder="Escribe o pega una cita…" style="width:100%;box-sizing:border-box;"></textarea><div style="display:flex;gap:8px;"><input id="ci-qp" class="finp" placeholder="Pág. (opcional)" maxlength="10" style="flex:1;margin:0;"/><button class="cbtn" style="flex:1;" onclick="colAddQuote()">+ Añadir cita</button></div></div>'+
     '<button type="button" onclick="openColPost()" style="display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:16px;padding:12px;border-radius:14px;border:1.5px solid var(--accent-soft);background:var(--accent-bg);color:var(--accent-text);font-size:13.5px;font-weight:800;cursor:pointer;font-family:Inter,sans-serif;">'+ico('share',17,1.8)+'Crear publicación para Instagram</button>'):'')+
     '<div style="display:flex;gap:8px;margin-top:18px;">'+(CI.id?'<button class="cbtn" style="color:var(--bad);" onclick="colDelete()">Eliminar</button>':'')+'<button class="sbtn" style="flex:1;" onclick="colSave()">Guardar</button></div></div>';
   var q = document.getElementById('ci-q'), keepQ = q ? q.value : '';
   brPutSheet(ov, h); var q2 = document.getElementById('ci-q'); if(q2 && keepQ) q2.value = keepQ;
+}
+// ══ Referencias y citas en formato APA 7 (lectura) ══
+// Datos de la fuente: it.apa = {au, yr, ed, pub, tr, jr, vol, iss, pp, doi, url}. au = un autor por línea («Apellido, Nombre»).
+function colApaKind(it){ var sb = it.sub||'libro'; return (sb==='paper'||sb==='articulo') ? 'article' : 'book'; }
+function colApaReq(it){ return colApaKind(it)==='article' ? [['au','autor'],['yr','año'],['jr','revista'],['vol','volumen']] : [['au','autor'],['yr','año'],['pub','editorial']]; }
+function colApaGet(it, k){ var a = it.apa||{}; var v = (a[k]||'').trim(); if(k==='au' && !v) v = (it.author||'').trim(); return v; }
+function colApaMissing(it){ return colApaReq(it).filter(function(r){ return !colApaGet(it, r[0]); }).map(function(r){ return r[1]; }); }
+// «Gabriel García Márquez» → {last:'García Márquez', ini:'G.'}  ·  «Apellido, Nombre Segundo» → {last:'Apellido', ini:'N. S.'}
+function colApaPerson(line){
+  line = String(line||'').trim(); if(!line) return null;
+  var last, first = '';
+  if(line.indexOf(',')>=0){ var pr = line.split(','); last = pr[0].trim(); first = pr.slice(1).join(' ').trim(); }
+  else { var w = line.split(/\s+/); if(w.length===1) return {last:w[0], ini:'', corp:true}; last = w[w.length-1]; first = w.slice(0,-1).join(' '); }
+  var ini = first.split(/[\s-]+/).filter(Boolean).map(function(x){ return x.charAt(0).toUpperCase()+'.'; }).join(' ');
+  return {last:last, ini:ini};
+}
+function colApaPeople(it){ return colApaGet(it,'au').split(/\n|;/).map(colApaPerson).filter(Boolean); }
+function colApaAuthors(it){
+  var P = colApaPeople(it).slice(0,20), f = function(x){ return x.last+(x.ini?', '+x.ini:''); };
+  if(!P.length) return '';
+  if(P.length===1) return f(P[0]);
+  if(P.length===2) return f(P[0])+', & '+f(P[1]);
+  return P.slice(0,-1).map(f).join(', ')+', & '+f(P[P.length-1]);
+}
+function colApaLink(it){ var d = colApaGet(it,'doi'), u = colApaGet(it,'url'); if(d) return /^https?:/i.test(d) ? d : 'https://doi.org/'+d.replace(/^doi:\s*/i,''); return u; }
+// Devuelve segmentos [{t, i}] (i = cursiva) para poder dibujarlos en pantalla, en texto y en Word.
+function colApaSegs(it){
+  var out = [], add = function(t,i){ if(t) out.push({t:t, i:!!i}); }, au = colApaAuthors(it), yr = colApaGet(it,'yr'), title = (it.title||'').trim();
+  var endDot = function(x){ return /[.?!]$/.test(x) ? x : x+'.'; };
+  var date = '('+(yr||'s. f.')+')';
+  if(colApaKind(it)==='article'){
+    add(au ? endDot(au)+' ' : ''); add(date+'. ');
+    add(endDot(title)+' ');
+    var jr = colApaGet(it,'jr'), vol = colApaGet(it,'vol'), iss = colApaGet(it,'iss'), pp = colApaGet(it,'pp');
+    if(jr){ add(jr,true); if(vol){ add(', '); add(vol,true); } if(iss) add('('+iss+')'); if(pp) add(', '+pp); add('.'); }
+    var lk = colApaLink(it); if(lk) add(' '+lk);
+  } else {
+    if(au){ add(endDot(au)+' '); add(date+'. '); add(title,true); }
+    else { add(title,true); add('. '); add(date+'.'); }
+    var ed = colApaGet(it,'ed'), tr = colApaGet(it,'tr'), extra = [];
+    if(ed) extra.push(ed+' ed.'); if(tr){ var tp = colApaPerson(tr); extra.push((tp?(tp.ini?tp.ini+' ':'')+tp.last:tr)+', Trad.'); }
+    if(extra.length) add(' ('+extra.join('; ')+')');
+    add('.'); var pub = colApaGet(it,'pub'); if(pub) add(' '+endDot(pub)); var lk2 = colApaLink(it); if(lk2) add(' '+lk2);
+  }
+  return out;
+}
+function colApaText(it){ return colApaSegs(it).map(function(x){ return x.t; }).join('').replace(/\.\./g,'.').replace(/\s+/g,' ').trim(); }
+function colApaHTML(it){ return colApaSegs(it).map(function(x){ return x.i ? '<i>'+esc(x.t)+'</i>' : esc(x.t); }).join(''); }
+// Cita dentro del texto: (Apellido, 2020, p. 12)
+function colApaInText(it, page){
+  var P = colApaPeople(it), yr = colApaGet(it,'yr') || 's. f.', who;
+  if(!P.length) who = '«'+((it.title||'').length>40 ? it.title.slice(0,40)+'…' : (it.title||''))+'»';
+  else if(P.length===1) who = P[0].last; else if(P.length===2) who = P[0].last+' & '+P[1].last; else who = P[0].last+' et al.';
+  var pg = String(page||'').trim(); if(pg) pg = (/[-–,]/.test(pg) ? 'pp. ' : 'p. ')+pg;
+  return '('+who+', '+yr+(pg?', '+pg:'')+')';
+}
+function colApaSet(k, v){ if(!CI) return; CI.d.apa = CI.d.apa||{}; CI.d.apa[k] = v; var st = document.getElementById('apa-status'); if(st) st.innerHTML = colApaStatusHTML(CI.d); var pv = document.getElementById('apa-prev'); if(pv) pv.innerHTML = colApaHTML(CI.d); }
+function colApaStatusHTML(it){ var m = colApaMissing(it); return m.length ? '<span style="color:var(--bad);font-weight:700;">Faltan: '+m.join(', ')+'</span>' : '<span style="color:var(--good);font-weight:700;">Datos completos</span>'; }
+function colApaBtnHTML(){
+  if(!CI || CI.d.type!=='libro') return '';
+  var m = colApaMissing(CI.d);
+  return '<button type="button" onclick="colApaOpen()" style="display:flex;align-items:center;gap:10px;width:100%;margin-top:10px;padding:11px 14px;border-radius:8px;border:1.5px solid var(--line);background:transparent;color:var(--ink);font-size:13px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;text-align:left;"><span style="flex:1;">Referencia APA<span style="display:block;font-size:11.5px;font-weight:500;color:var(--muted);margin-top:2px;">Datos de la fuente · '+(m.length?'faltan '+m.length:'completos')+'</span></span><span style="color:var(--muted);transform:rotate(-90deg);display:inline-flex;">'+ico('chev',16,2)+'</span></button>';
+}
+function colApaOpen(){
+  if(!CI) return; removeOverlay('ci-apa');
+  var ov = document.createElement('div'); ov.className='overlay'; ov.id='ci-apa'; ov.style.zIndex=720; ov.addEventListener('click',function(e){ if(e.target===ov) colApaClose(); }); document.body.appendChild(ov);
+  var d = CI.d, art = colApaKind(d)==='article', a = d.apa||{};
+  var req = {}; colApaReq(d).forEach(function(r){ req[r[0]]=1; });
+  var fld = function(k, label, ph, extra){ return '<label style="display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-top:10px;">'+label+(req[k]?' <span style="color:var(--bad);">*</span>':'')+'<input class="finp" id="apa-'+k+'" value="'+esc(a[k]||'')+'" placeholder="'+(ph||'')+'" oninput="colApaSet(\''+k+'\',this.value)" '+(extra||'')+' style="margin:4px 0 0;font-weight:500;"/></label>'; };
+  brPutSheet(ov, '<div class="sheet" style="max-height:92vh;overflow-y:auto;"><div style="display:flex;justify-content:space-between;align-items:flex-start;"><div><div class="serif" style="font-weight:700;font-size:19px;">Referencia APA</div><div style="font-size:12px;color:var(--muted);margin-top:3px;">APA 7.ª edición · lo marcado con <span style="color:var(--bad);">*</span> es obligatorio</div></div><button onclick="colApaClose()" style="background:none;border:none;font-size:26px;color:var(--muted);cursor:pointer;line-height:1;">×</button></div>'+
+    '<label style="display:block;font-size:11.5px;font-weight:700;color:var(--muted);margin-top:12px;">Autores <span style="color:var(--bad);">*</span><textarea class="finp" id="apa-au" rows="2" placeholder="Un autor por línea: Apellido, Nombre" oninput="colApaSet(\'au\',this.value)" style="margin:4px 0 0;font-weight:500;width:100%;box-sizing:border-box;">'+esc(a.au||'')+'</textarea></label>'+
+    '<div style="font-size:11px;color:var(--muted);margin-top:3px;line-height:1.45;">Con apellido compuesto escríbelo así: <i>García Márquez, Gabriel</i>. Si lo dejas vacío uso «'+esc(d.author||'el autor del elemento')+'».</div>'+
+    '<div style="display:flex;gap:10px;">'+'<div style="flex:1;">'+fld('yr','Año','2020')+'</div>'+(art?'':'<div style="flex:1;">'+fld('ed','Edición','2.ª')+'</div>')+'</div>'+
+    (art ? fld('jr','Revista','Nombre de la revista')+'<div style="display:flex;gap:10px;"><div style="flex:1;">'+fld('vol','Volumen','12')+'</div><div style="flex:1;">'+fld('iss','Número','3')+'</div><div style="flex:1;">'+fld('pp','Páginas','45-67')+'</div></div>' : fld('pub','Editorial','Nombre de la editorial')+fld('tr','Traductor (si hay)','Apellido, Nombre'))+
+    fld('doi','DOI','10.1000/xyz123')+fld('url','Enlace (si no hay DOI)','https://')+
+    '<div style="margin-top:16px;padding:12px 14px;border-radius:8px;background:var(--bg);"><div style="font-size:10.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;">Así queda</div><div id="apa-prev" style="font-family:Georgia,serif;font-size:13.5px;line-height:1.55;color:var(--ink);padding-left:22px;text-indent:-22px;">'+colApaHTML(d)+'</div><div id="apa-status" style="font-size:12px;margin-top:8px;">'+colApaStatusHTML(d)+'</div></div>'+
+    '<div style="display:flex;gap:8px;margin-top:14px;"><button class="cbtn" style="flex:1;" onclick="colApaCopy()">Copiar referencia</button><button class="cbtn" style="flex:1;" onclick="colApaDownload([CI.d])">Descargar (.docx)</button></div>'+
+    '<button class="sbtn" style="width:100%;margin-top:10px;" onclick="colApaClose()">Listo</button></div>');
+}
+function colApaClose(){ removeOverlay('ci-apa'); if(CI && CI.mode==='ficha') colSave(true); try{ colItemDraw(); }catch(_){} }
+function colApaCopy(){ var t = colApaText(CI.d); try{ navigator.clipboard.writeText(t).then(function(){ toast('Referencia copiada'); },function(){ toast('No se pudo copiar'); }); }catch(e){ toast('No se pudo copiar'); } }
+function colApaInTextCopy(qid){ var q = (CI.d.quotes||[]).find(function(x){return x.id===qid;}); if(!q) return; var t = '«'+q.text.replace(/\*/g,'')+'» '+colApaInText(CI.d, q.page); try{ navigator.clipboard.writeText(t).then(function(){ toast('Cita copiada'); }); }catch(e){} }
+// ── Archivo Word con las citas y las referencias ──
+function colApaXml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function colApaDocx(items){
+  var runs = function(segs){ return segs.map(function(x){ return '<w:r>'+(x.i?'<w:rPr><w:i/></w:rPr>':'')+'<w:t xml:space="preserve">'+colApaXml(x.t)+'</w:t></w:r>'; }).join(''); };
+  var para = function(inner, ppr){ return '<w:p>'+(ppr?'<w:pPr>'+ppr+'</w:pPr>':'')+inner+'</w:p>'; };
+  var head = function(t, lvl){ return para('<w:r><w:rPr><w:b/><w:sz w:val="'+(lvl===1?32:26)+'"/></w:rPr><w:t xml:space="preserve">'+colApaXml(t)+'</w:t></w:r>', '<w:spacing w:before="'+(lvl===1?0:280)+'" w:after="120"/>'+(lvl===1?'<w:jc w:val="center"/>':'')); };
+  var sorted = items.slice().sort(function(a,b){ return colApaText(a).localeCompare(colApaText(b),'es'); }), body = [];
+  body.push(head('Citas y referencias',1));
+  var withQ = sorted.filter(function(it){ return (it.quotes||[]).length; });
+  if(withQ.length){
+    body.push(head('Citas',2));
+    withQ.forEach(function(it){
+      body.push(para(runs(colApaSegs(it)), '<w:keepNext/><w:ind w:left="720" w:hanging="720"/><w:spacing w:before="200" w:after="80"/>'));
+      (it.quotes||[]).forEach(function(q){ body.push(para('<w:r><w:t xml:space="preserve">«'+colApaXml(q.text.replace(/\*/g,''))+'» '+colApaXml(colApaInText(it,q.page))+'</w:t></w:r>', '<w:ind w:left="720"/><w:spacing w:after="100"/>')); });
+    });
+  }
+  body.push(head('Referencias',2));
+  sorted.forEach(function(it){ body.push(para(runs(colApaSegs(it)), '<w:ind w:left="720" w:hanging="720"/><w:spacing w:after="120"/>')); });
+  var gaps = sorted.map(function(it){ var m = colApaMissing(it); return m.length ? '• '+it.title+': faltan '+m.join(', ') : ''; }).filter(Boolean);
+  if(gaps.length){ body.push(head('Datos que faltan',2)); gaps.forEach(function(g){ body.push(para('<w:r><w:rPr><w:color w:val="8A6D3B"/></w:rPr><w:t xml:space="preserve">'+colApaXml(g)+'</w:t></w:r>')); }); }
+  var enc = new TextEncoder(), F = function(n,t){ return {name:n, data:enc.encode(t)}; }, ns = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+  return cpZip([
+    F('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>'),
+    F('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'),
+    F('word/_rels/document.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'),
+    F('word/styles.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles '+ns+'><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="24"/><w:lang w:val="es-ES"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="360" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults></w:styles>'),
+    F('word/document.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document '+ns+'><w:body>'+body.join('')+'<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>')
+  ]);
+}
+function colApaDownload(items){
+  items = (items||[]).filter(function(it){ return it && (it.title||'').trim(); }); if(!items.length){ toast('No hay nada para descargar'); return; }
+  var blob = colApaDocx(items), name = items.length===1 ? 'referencia-apa.docx' : 'citas-y-referencias-'+todayStr()+'.docx', mime = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+  if(Platform.isNative){ Platform.saveBlobFile(name, blob, mime).then(function(x){ if(x.ok) toast('Archivo listo'); else if(x.error!=='cancelled') toast('No se pudo guardar'); }); return; }
+  var u = URL.createObjectURL(blob), a = document.createElement('a'); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(u);},2000); toast('Archivo listo');
+}
+function colApaExportAll(){
+  var list = colLive().filter(function(x){ return x.type==='libro'; });
+  if(!list.length){ toast('Aún no hay lecturas'); return; }
+  colApaDownload(list);
+}
+function colApaCopyAll(){
+  var list = colLive().filter(function(x){ return x.type==='libro'; }).sort(function(a,b){ return colApaText(a).localeCompare(colApaText(b),'es'); });
+  var t = list.map(colApaText).join('\n\n'); try{ navigator.clipboard.writeText(t).then(function(){ toast('Referencias copiadas'); }); }catch(e){ toast('No se pudo copiar'); }
 }
 function colQuotesHTML(){
   var qs = (CI.d.quotes||[]);
@@ -11488,6 +11667,7 @@ function colQuoteOpen(qid){
     '<textarea id="cq-t" class="finp" rows="9" maxlength="600" placeholder="Escribe o pega la cita…" style="width:100%;box-sizing:border-box;margin-top:10px;font-family:Georgia,serif;font-size:15px;line-height:1.55;">'+esc(q?q.text:'')+'</textarea>'+
     '<div style="font-size:11px;color:var(--muted);margin:2px 0 8px;">Rodea con *asteriscos* lo que quieras resaltar.</div>'+
     '<input id="cq-p" class="finp" placeholder="Página (opcional)" maxlength="10" value="'+esc(q?(q.page||''):'')+'" style="width:160px;margin:0;"/>'+
+    (CI.d.type==='libro' ? '<div style="margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--bg);font-size:12.5px;color:var(--ink-soft);line-height:1.5;"><b style="color:var(--ink);">En APA:</b> '+esc(colApaInText(CI.d, q?q.page:''))+'<div style="margin-top:6px;display:flex;gap:12px;flex-wrap:wrap;">'+(q?'<a onclick="colApaInTextCopy(\''+q.id+'\')" style="color:var(--accent-text);font-weight:700;cursor:pointer;">Copiar cita</a>':'')+'<a onclick="removeOverlay(\'ci-qs\');colApaOpen()" style="color:var(--accent-text);font-weight:700;cursor:pointer;">Datos de la fuente'+(colApaMissing(CI.d).length?' ('+colApaMissing(CI.d).length+' por completar)':'')+'</a></div></div>' : '')+
     '<div style="display:flex;gap:8px;margin-top:14px;">'+(q?'':'<button class="cbtn" style="flex:1;" onclick="removeOverlay(\'ci-qs\');colOcrOpen()">'+ico('camera',16,1.8)+' Desde foto</button>')+'<button class="sbtn" style="flex:1.3;" onclick="colQuoteSave('+(q?'\''+q.id+'\'':'null')+')">Guardar</button></div></div>');
   setTimeout(function(){ var t = document.getElementById('cq-t'); if(t && !q) t.focus(); }, 80);
 }
@@ -16127,7 +16307,7 @@ function clRate(c){ return Math.max(0,+c.rate||0); }
 function clDateCmp(a,b){ return a.date<b.date?-1:(a.date>b.date?1:0); }
 function clSum(l,f){ return (l||[]).reduce(function(a,x){ return a+(+f(x)||0); },0); }
 function clPaidAll(c){ return clSum(c.pays,function(x){return x.amount;})+(+c.adj||0); }
-function clPaidM(c,mk){ return clSum((c.pays||[]).filter(function(x){return (x.date||'').slice(0,7)===mk;}),function(x){return x.amount;}); }
+function clPaidM(c,mk){ return clSum((c.pays||[]).filter(function(x){return (x.forMk||(x.date||'').slice(0,7))===mk;}),function(x){return x.amount;}); }
 function clDoneM(c,mk){ return (c.log||[]).filter(function(s){return (s.date||'').slice(0,7)===mk;}).length; }
 function clCharged(c){ return clIsSess(c) ? clSum(c.log,function(s){ return s.rate!=null?s.rate:clRate(c); }) : (+c.amount||0); }
 function clBalance(c){ return clCharged(c)-clPaidAll(c); }
@@ -16170,7 +16350,7 @@ function clTaskDates(t, from, to){
   return out;
 }
 function clOccIn(c, from, to){
-  var out=[]; clTasks(c).forEach(function(t){ clTaskDates(t,from,to).forEach(function(d){ out.push({date:d,taskId:t.id}); }); });
+  var out=[], sk=c.skipDates||[]; clTasks(c).forEach(function(t){ clTaskDates(t,from,to).forEach(function(d){ if(sk.indexOf(d)>=0) return; out.push({date:d,taskId:t.id}); }); });
   return out.sort(clDateCmp);
 }
 function clPmOf(c, mk){ c.pm = c.pm||{}; return c.pm[mk] || (c.pm[mk] = {max:0, exp:0}); }
@@ -16205,25 +16385,33 @@ function clPlanned(c, mk){
 }
 // Cargos en orden (sesiones hechas + esperadas) cubiertos por los pagos (los más antiguos primero); lo no cubierto se agrupa por fecha de cobro.
 function clGroups(c,p){
-  var rate=clRate(c), L=[], mk=clMk();
+  var rate=clRate(c), L=[], mk=clMk(), mode=c.pendGroup||'';
   if(clIsSess(c)){
-    (c.log||[]).slice().sort(clDateCmp).forEach(function(s){ L.push({date:s.date, amt:(s.rate!=null?s.rate:rate), k:'done'}); });
+    (c.log||[]).slice().sort(clDateCmp).forEach(function(s){ L.push({date:s.date, amt:(s.rate!=null?s.rate:rate), k:'done', id:s.id}); });
     if(c.payMode!=='eom') (p&&p.clNextMonth?[mk,clNextMk(mk)]:[mk]).forEach(function(m){ clPlanned(c,m).forEach(function(s){ L.push({date:s.date, amt:rate, k:'plan'}); }); });
   } else {
     var a=+c.amount||0; if(a>0) L.push({date:c.due||todayStr(), amt:a, k:'done'});
   }
-  var credit=clPaidAll(c), map={}, keys=[], monthly=clIsSess(c) && c.payMode!=='advance', cm={};
-  L.slice().sort(clDateCmp);
-  L.forEach(function(ch){
-    var u;
-    if(monthly){ var m=ch.date.slice(0,7); if(!(m in cm)) cm[m]=clPaidM(c,m); var cov0=Math.min(ch.amt,cm[m]); cm[m]-=cov0; u=ch.amt-cov0; }
-    else { var cov=Math.min(ch.amt,credit); credit-=cov; u=ch.amt-cov; }
+  var credit=clPaidAll(c), map={}, keys=[], monthly=clIsSess(c) && c.payMode!=='advance', cm={}, exp={};
+  if(monthly){ (c.pays||[]).forEach(function(py){ (py.logIds||[]).forEach(function(id){ exp[id]=1; }); }); }
+  L.sort(clDateCmp);
+  L.forEach(function(ch,ix){
+    var u, m=ch.date.slice(0,7);
+    if(monthly){
+      if(!(m in cm)){ var ex0=0; L.forEach(function(q){ if(q.id && exp[q.id] && q.date.slice(0,7)===m) ex0+=q.amt; }); cm[m]=Math.max(0,clPaidM(c,m)-ex0); }
+      if(ch.id && exp[ch.id]) return;      // sesión que se pagó eligiéndola a mano
+      var cov0=Math.min(ch.amt,cm[m]); cm[m]-=cov0; u=ch.amt-cov0;
+    } else { var cov=Math.min(ch.amt,credit); credit-=cov; u=ch.amt-cov; }
     if(u<0.5) return;
-    var due = (clIsSess(c) && c.payMode==='eom') ? clMonthEnd(ch.date.slice(0,7)) : ch.date;
-    if(!map[due]){ map[due]={date:due,amt:0,n:0,debt:false}; keys.push(due); }
-    var g=map[due]; g.amt+=u; if(clIsSess(c)) g.n++; if(ch.k==='done') g.debt=true;
+    var due = (clIsSess(c) && c.payMode==='eom') ? clMonthEnd(m) : ch.date, key=due;
+    if(mode==='one'){ key=ch.k+'_all'; }
+    else if(mode==='month'){ key=ch.k+'_'+m; due=(c.payMode==='eom')?clMonthEnd(m):ch.date; }
+    else if(mode==='each'){ key=ch.k+'_'+(ch.id||('i'+ix)); due=ch.date; }
+    if(!map[key]){ map[key]={date:due,amt:0,n:0,debt:false,occ:[],key:(mode?key:null)}; keys.push(key); }
+    var g=map[key]; if(mode==='one'||mode==='month'){ if(ch.date<g.date || !g.n) g.date=(mode==='month'&&c.payMode==='eom')?due:ch.date; }
+    g.amt+=u; if(clIsSess(c)) g.n++; if(ch.k==='done') g.debt=true; g.occ.push({d:ch.date,a:Math.round(u),l:ch.id||null});
   });
-  return keys.sort().map(function(d){ var g=map[d]; g.amt=Math.round(g.amt); return g; });
+  return keys.map(function(k){ return map[k]; }).sort(function(x,y){ return x.date<y.date?-1:(x.date>y.date?1:0); }).map(function(g){ g.amt=Math.round(g.amt); g.occ.sort(function(x,y){ return x.d<y.d?-1:(x.d>y.d?1:0); }); return g; });
 }
 function clProjOfClient(cid){ var f=null; (S.projects||[]).forEach(function(p){ if(f||!p||p.del) return; try{ clEnsure(p).forEach(function(t){ (t.clients||[]).forEach(function(c){ if(c.id===cid) f=p; }); }); }catch(e){} }); return f; }
 function clNoDue(c){ var p = c && c.id ? clProjOfClient(c.id) : null; return !!(p && p.clNoDue); }
@@ -16265,15 +16453,16 @@ function clSyncClient(p, c, reg){
   var wanted=(c.noFin===true)?[]:clGroups(c,p), keep={};
   function find(id){ for(var i=0;i<ents.length;i++) if(ents[i].id===id) return i; return -1; }
   wanted.forEach(function(g){
-    var id=prefix+g.date, k=1, i=find(id);
-    while(i>=0 && ents[i].status!=='expected'){ k++; id=prefix+g.date+'_'+k; i=find(id); }
+    var base=prefix+(g.key||g.date), id=base, k=1, i=find(id);
+    while(i>=0 && ents[i].status!=='expected'){ k++; id=base+'_'+k; i=find(id); }
+    var occ=(g.occ&&g.occ.length>1)?g.occ:null, occSig=JSON.stringify(occ||[]);
     var label=clFullName(c)+(g.n>1?' · '+g.n+' sesiones':(g.n===1?' · sesión':''));
     var kind=g.debt?'debt':'plan';
-    if(i<0){ ents.push({id:id,status:'expected',dir:'in',amount:g.amt,expectedAmount:g.amt,date:g.date,label:label,taskId:null,itemId:null,taskName:null,ts:now,projClientId:c.id,clAuto:true,clKind:kind,clPm:c.payMode}); keep[id]=1; ch=true; return; }
+    if(i<0){ ents.push({id:id,status:'expected',dir:'in',amount:g.amt,expectedAmount:g.amt,date:g.date,label:label,taskId:null,itemId:null,taskName:null,ts:now,projClientId:c.id,clAuto:true,clKind:kind,clPm:c.payMode,occ:occ,clLogs:(g.occ||[]).map(function(o){return o.l;}).filter(Boolean)}); keep[id]=1; ch=true; return; }
     var e=ents[i];
-    if(e.del){ if(!e.clGone) return; ents[i]=Object.assign({},e,{del:false,clGone:false,amount:g.amt,expectedAmount:g.amt,date:g.date,label:label,clKind:kind,clPm:c.payMode,ts:now}); keep[id]=1; ch=true; return; }
+    if(e.del){ if(!e.clGone) return; ents[i]=Object.assign({},e,{del:false,clGone:false,amount:g.amt,expectedAmount:g.amt,date:g.date,label:label,clKind:kind,clPm:c.payMode,occ:occ,clLogs:(g.occ||[]).map(function(o){return o.l;}).filter(Boolean),ts:now}); keep[id]=1; ch=true; return; }
     keep[id]=1;
-    if(e.amount!==g.amt || e.label!==label || e.date!==g.date || e.clKind!==kind || e.clPm!==c.payMode){ ents[i]=Object.assign({},e,{amount:g.amt,expectedAmount:g.amt,label:label,date:g.date,clKind:kind,clPm:c.payMode,ts:now}); ch=true; }
+    if(e.amount!==g.amt || e.label!==label || e.date!==g.date || e.clKind!==kind || e.clPm!==c.payMode || JSON.stringify(e.occ||[])!==occSig){ ents[i]=Object.assign({},e,{amount:g.amt,expectedAmount:g.amt,label:label,date:g.date,clKind:kind,clPm:c.payMode,occ:occ,clLogs:(g.occ||[]).map(function(o){return o.l;}).filter(Boolean),ts:now}); ch=true; }
   });
   ents.forEach(function(e,i){
     if(e.projClientId!==c.id || e.del || e.status!=='expected') return;
@@ -16341,8 +16530,20 @@ function clTaskHook(t){
   if(isDone(t)){ if(i<0) c.log.push({id:uid(),date:d,taskId:t.id,rate:clRate(c)}); }
   else if(i>=0) c.log.splice(i,1);
   p.updatedAt=new Date().toISOString(); clSyncAll(true);
+  if(isDone(t) && i<0 && !c.pendGroup && !c.pendGroupAsked && clGroups(c,p).filter(function(g){return g.debt;}).reduce(function(a,g){return a+g.n;},0)>1){ setTimeout(function(){ clAskPendGroup(p.id,c.id); }, 700); }
   if(isDone(t) && i<0){ var _mk0=clMk(), pend=clPendM(c,_mk0), cr=clCreditM(c,_mk0); toast('Sesión anotada · '+clDispName(c)+(pend>0?' · debe '+fmtMoney(pend,clCur(p)):(cr>0?' · saldo a favor '+fmtMoney(cr,clCur(p)):''))); }
 }
+// Cuando ya había cobros pendientes y se suma otra sesión: cómo quiere ver lo que debe
+function clAskPendGroup(pid, cid){
+  var c = clFindClient(pid,cid), p = clProj(pid); if(!c||!p||c.pendGroup) return; c.pendGroupAsked = true; saveState();
+  removeOverlay('cl-pg'); var ov = document.createElement('div'); ov.className='overlay'; ov.id='cl-pg'; ov.style.zIndex=900;
+  var opt = function(m,t,sub){ return '<button onclick="clPickPendGroup(\''+pid+'\',\''+cid+'\',\''+m+'\')" style="display:block;width:100%;text-align:left;background:none;border:1.5px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:8px;cursor:pointer;font-family:Inter,sans-serif;"><span style="display:block;font-weight:700;font-size:14.5px;color:var(--ink);">'+t+'</span><span style="display:block;font-size:12px;color:var(--muted);margin-top:2px;text-align:left;">'+sub+'</span></button>'; };
+  ov.innerHTML = '<div class="sheet"><div class="serif" style="font-weight:700;font-size:19px;">'+esc(clDispName(c))+' ya tenía cobros pendientes</div><div style="font-size:12.5px;color:var(--muted);margin:4px 0 14px;">¿Cómo quieres ver lo que debe? Se puede cambiar en su ficha, en Cobro.</div>'+
+    opt('one','Sumar todo en un bloque','Un solo cobro con todas las fechas juntas.')+opt('month','Un bloque por mes','Cada mes queda como un cobro con sus fechas.')+opt('each','Cada sesión por separado','Una línea por sesión, con su propia fecha.')+
+    '<button onclick="removeOverlay(\'cl-pg\')" style="width:100%;background:none;border:none;color:var(--muted);font-size:13px;font-weight:600;padding:8px;cursor:pointer;font-family:Inter,sans-serif;">Dejarlo como está</button></div>';
+  document.body.appendChild(ov);
+}
+function clPickPendGroup(pid, cid, m){ var c = clFindClient(pid,cid), p = clProj(pid); if(c){ c.pendGroup = m; p.updatedAt = new Date().toISOString(); saveState(); clSyncAll(true); try{ refreshRegViews(); renderProjectContent(); }catch(_){} } removeOverlay('cl-pg'); toast('Listo'); }
 function clSlot(c){
   var day = (c.day===''||c.day==null) ? null : +c.day, time = c.time||'', auto = false;
   if(day==null || !time){
@@ -16950,6 +17151,7 @@ function clAct(fn){
 }
 function clGoTab(t){ clReadFields(); if(CLE){ CLE.tab=t; clEditorDraw(); var sh=document.querySelector('#cl-editor .sheet'); if(sh) sh.scrollTop=0; } }
 function clSetMode(m){ clReadFields(); CLE.c.mode=m; clEditorDraw(); }
+function clSetPendGroup(m){ clReadFields(); CLE.c.pendGroup=m; clAct(function(c){ c.pendGroup=m; }); }
 function clSetPayMode(m){ clReadFields(); CLE.c.payMode=m; clEditorDraw(); }
 function clStep(k,d){
   clReadFields(); var c=CLE.c, mk=clVMk(CLE.pid), pl=clPlan(c,mk), o=clPmOf(c,mk);
@@ -16973,7 +17175,7 @@ function clAddPay(c, p, amount, date){
     var eid=uid(); reg.entries=(reg.entries||[]).concat([{id:eid,status:'done',dir:'in',amount:amount,date:pay.date,label:nm,taskId:null,itemId:null,taskName:null,ts:Date.now(),projClientId:c.id,clPay:true}]);
     reg.updatedAt=new Date().toISOString(); pay.entryId=eid; if(!p.finRegId) p.finRegId=reg.id;
   }
-  c.pays.push(pay);
+  c.pays.push(pay); return pay;
 }
 function clPayAdd(){
   var a=parseNumInput((document.getElementById('cl-pay')||{}).value||''), dt=(document.getElementById('cl-paydate')||{}).value||todayStr();
@@ -17077,6 +17279,7 @@ function clEditorDraw(){
     cobro+=f('cl-rate','Arancel por sesión ('+esc(cur)+')',c.rate||'','0','inputmode="decimal"')+
       '<div style="display:flex;gap:8px;margin-top:10px;">'+stepper('Esperadas este mes',pl.exp,'clStep(\'exp\',-1)','clStep(\'exp\',1)',pl.expDefault?'= todas las posibles':(pl.expInherit?'igual que el mes anterior':''),'clSetExp(this.value)')+
       stepper('Máximo posible',pl.max,'clStep(\'max\',-1)','clStep(\'max\',1)',pl.manualMax?'<span onclick="clMaxAuto()" style="color:var(--accent-text);cursor:pointer;">volver a automático</span>':(pl.occ?'automático: '+pl.occ+' en el mes':'define cuántas caben'),'clSetMax(this.value)')+'</div>'+
+      lbl('Lo pendiente se muestra')+'<div style="display:flex;gap:6px;flex-wrap:wrap;">'+chip(!c.pendGroup,'Como siempre','clSetPendGroup(\'\')')+chip(c.pendGroup==='one','Todo en un bloque','clSetPendGroup(\'one\')')+chip(c.pendGroup==='month','Un bloque por mes','clSetPendGroup(\'month\')')+chip(c.pendGroup==='each','Cada sesión aparte','clSetPendGroup(\'each\')')+'</div>'+
       lbl('¿Cuándo paga?')+'<div style="display:flex;gap:6px;flex-wrap:wrap;">'+chip(c.payMode==='session','Cada sesión','clSetPayMode(\'session\')')+chip(c.payMode==='eom','A fin de mes','clSetPayMode(\'eom\')')+chip(c.payMode==='advance','Por adelantado','clSetPayMode(\'advance\')')+'</div>'+
       '<div style="font-size:11px;color:var(--muted);line-height:1.5;margin-top:5px;">'+(c.payMode==='eom'?'Lo que se vaya acumulando se cobra el último día del mes; no se vuelve a preguntar antes.':(c.payMode==='advance'?'Los pagos quedan como saldo a favor y se van usando con cada sesión.':'Cada sesión realizada queda por cobrar hasta que registres el pago.'))+'</div>';
     if(saved){
@@ -36149,7 +36352,7 @@ proCapturePendingFromURL();
 // Aquí se compara APP_VERSION con version.json (siempre pedido sin caché).
 // Los datos viven en localStorage/Firebase, que NO se tocan al recargar.
 // IMPORTANTE: al publicar una versión nueva, cambiar el número aquí Y en version.json.
-var APP_VERSION = '2026.11.26.234';
+var APP_VERSION = '2026.11.26.236';
 function checkForUpdate(){
   fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
     .then(function(r){ return r.json(); })
