@@ -8252,7 +8252,7 @@ function maybeOpenRegEntryForTask(taskId, extra){
   if(t.clientRef){
     var _c = clFindClient(t.clientRef.pid, t.clientRef.cid), _d0 = taskEntryDate(t);
     if(_c){
-      var _settled = (_c.pays||[]).some(function(py){ return py.date===_d0; }) || (clPend(_c)<=0 && (clCredit(_c)>0 || clPaidAll(_c)>0));
+      var _settled = (_c.pays||[]).some(function(py){ return py.date===_d0; }) || (clPendM(_c,_d0.slice(0,7))<=0 && (clCreditM(_c,_d0.slice(0,7))>0 || clPaidM(_c,_d0.slice(0,7))>0));
       if(_settled) ids = ids.filter(function(id){ var r = regById(id); return r && r.kind!=='finance'; });
     }
   }
@@ -16132,6 +16132,17 @@ function clDoneM(c,mk){ return (c.log||[]).filter(function(s){return (s.date||''
 function clCharged(c){ return clIsSess(c) ? clSum(c.log,function(s){ return s.rate!=null?s.rate:clRate(c); }) : (+c.amount||0); }
 function clBalance(c){ return clCharged(c)-clPaidAll(c); }
 function clPend(c){ return Math.max(0,Math.round(clBalance(c))); }
+// ── Cada mes es independiente: lo que se debe en un mes sale solo de sus sesiones y de sus pagos. La vista anual es la que suma todo. ──
+function clBalM(c, mk){
+  if(!clIsSess(c)) return clBalance(c);   // monto acordado: una sola obligación
+  var inM = function(x){ return (x.date||'').slice(0,7)===mk; }, cum = function(x){ return (x.date||'').slice(0,7)<=mk; };
+  if(c.payMode==='advance') return clSum((c.log||[]).filter(cum),function(s){ return s.rate!=null?s.rate:clRate(c); }) - clSum((c.pays||[]).filter(cum),function(x){return x.amount;}) - (+c.adj||0);
+  return clSum((c.log||[]).filter(inM),function(s){ return s.rate!=null?s.rate:clRate(c); }) - clPaidM(c,mk);
+}
+function clPendM(c, mk){ return Math.max(0,Math.round(clBalM(c,mk))); }
+function clCreditM(c, mk){ return Math.max(0,Math.round(-clBalM(c,mk))); }
+function clNextDueM(c, mk){ return mk===clMk() ? clNextDue(c) : null; }
+function clLateM(c, mk, today){ if(clPendM(c,mk)<=0) return false; if(mk<clMk()) return true; var nd=clNextDueM(c,mk); return !!(nd && nd.date<today); }
 function clCredit(c){ return Math.max(0,Math.round(-clBalance(c))); }
 // ── Tareas vinculadas y sus ocurrencias (una tarea periódica "Atender" = una sesión posible por cada vez que cae) ──
 function clTasks(c){ return (c.taskIds||[]).map(function(id){ return (S.tasks||[]).find(function(t){return t.id===id && !t.del;}); }).filter(Boolean); }
@@ -16201,9 +16212,13 @@ function clGroups(c,p){
   } else {
     var a=+c.amount||0; if(a>0) L.push({date:c.due||todayStr(), amt:a, k:'done'});
   }
-  var credit=clPaidAll(c), map={}, keys=[];
+  var credit=clPaidAll(c), map={}, keys=[], monthly=clIsSess(c) && c.payMode!=='advance', cm={};
+  L.slice().sort(clDateCmp);
   L.forEach(function(ch){
-    var cov=Math.min(ch.amt,credit); credit-=cov; var u=ch.amt-cov; if(u<0.5) return;
+    var u;
+    if(monthly){ var m=ch.date.slice(0,7); if(!(m in cm)) cm[m]=clPaidM(c,m); var cov0=Math.min(ch.amt,cm[m]); cm[m]-=cov0; u=ch.amt-cov0; }
+    else { var cov=Math.min(ch.amt,credit); credit-=cov; u=ch.amt-cov; }
+    if(u<0.5) return;
     var due = (clIsSess(c) && c.payMode==='eom') ? clMonthEnd(ch.date.slice(0,7)) : ch.date;
     if(!map[due]){ map[due]={date:due,amt:0,n:0,debt:false}; keys.push(due); }
     var g=map[due]; g.amt+=u; if(clIsSess(c)) g.n++; if(ch.k==='done') g.debt=true;
@@ -16326,7 +16341,7 @@ function clTaskHook(t){
   if(isDone(t)){ if(i<0) c.log.push({id:uid(),date:d,taskId:t.id,rate:clRate(c)}); }
   else if(i>=0) c.log.splice(i,1);
   p.updatedAt=new Date().toISOString(); clSyncAll(true);
-  if(isDone(t) && i<0){ var pend=clPend(c), cr=clCredit(c); toast('Sesión anotada · '+clDispName(c)+(pend>0?' · debe '+fmtMoney(pend,clCur(p)):(cr>0?' · saldo a favor '+fmtMoney(cr,clCur(p)):''))); }
+  if(isDone(t) && i<0){ var _mk0=clMk(), pend=clPendM(c,_mk0), cr=clCreditM(c,_mk0); toast('Sesión anotada · '+clDispName(c)+(pend>0?' · debe '+fmtMoney(pend,clCur(p)):(cr>0?' · saldo a favor '+fmtMoney(cr,clCur(p)):''))); }
 }
 function clSlot(c){
   var day = (c.day===''||c.day==null) ? null : +c.day, time = c.time||'', auto = false;
@@ -16534,8 +16549,8 @@ function clTotals(p, all){
     clNorm(c);
     if(clIsSess(c)){ var pl=clPlan(c,mk); t.total+=Math.max(pl.exp,pl.done)*clRate(c); t.max+=pl.max*clRate(c); t.paid+=clPaidM(c,mk); }
     else { t.total+=(+c.amount||0); t.max+=(+c.amount||0); t.paid+=clPaidAll(c); }
-    t.pend+=clPend(c);
-    var nd=clNextDue(c); if(nd && nd.date<today){ t.lateN++; t.lateAmt+=Math.min(nd.amt,clPend(c)); }
+    t.pend+=clPendM(c,mk);
+    if(clLateM(c,mk,today)){ t.lateN++; var nd0=clNextDueM(c,mk); t.lateAmt+=nd0?Math.min(nd0.amt,clPendM(c,mk)):clPendM(c,mk); }
   });
   return t;
 }
@@ -16549,7 +16564,7 @@ function clDueText(c, nd, today){
   return 'vence en '+d+(d===1?' día':' días');
 }
 function clCardHTML(p, c, cur, today, tab){
-  var st=clState(c.status), pend=clPend(c), cr=clCredit(c), nd=clNextDue(c), late=!!(nd && nd.date<today), mk=clVMk(p.id);
+  var mk=clVMk(p.id), st=clState(c.status), pend=clPendM(c,mk), cr=clCreditM(c,mk), nd=clNextDueM(c,mk), late=clLateM(c,mk,today);
   var sub='', hero='', col='var(--muted)';
   if(clIsSess(c)){
     var pl=clPlan(c,mk), cov=clPaidN(c,mk);
@@ -16573,10 +16588,10 @@ function clCardHTML(p, c, cur, today, tab){
     '</div>';
 }
 function clListHTML(p){
-  var v=clView(p), tab=clTab(p), cur=clCur(p), today=todayStr(), term=clTerm(tab), all=clList(p), q=(v.q||'').trim().toLowerCase();
+  var mk=clVMk(p.id), v=clView(p), tab=clTab(p), cur=clCur(p), today=todayStr(), term=clTerm(tab), all=clList(p), q=(v.q||'').trim().toLowerCase();
   var list=all.filter(function(c){
     if(v.f!=='all' && c.status!==v.f) return false;
-    if(v.late){ var nd=clNextDue(c); if(!(nd && nd.date<today && clPend(c)>0)) return false; }
+    if(v.late){ if(!clLateM(c,mk,today)) return false; }
     if(q){ var hay=(clPrivOn()?(clAlias(c)+' '+(c.alias||'')):((c.name||'')+' '+(c.contact||'')+' '+(c.service||'')+' '+(c.notes||''))).toLowerCase(); if(hay.indexOf(q)<0) return false; }
     return true;
   });
@@ -16620,9 +16635,9 @@ function clTableHTML(p, list){
   var tf='padding:11px 10px;font-size:13px;font-weight:800;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums;background:var(--bg);border-top:2px solid var(--line);';
   var R='text-align:right;', dash='<span style="color:var(--muted-soft);">—</span>';
   var rows = list.map(function(c){
-    var pl=clIsSess(c)?clPlan(c,mk):null, rate=clRate(c), nd=clNextDue(c);
+    var pl=clIsSess(c)?clPlan(c,mk):null, rate=clRate(c), nd=clNextDueM(c,mk);
     var agreed=clIsSess(c)?Math.max(pl.exp,pl.done)*rate:(+c.amount||0), maxAmt=clIsSess(c)?pl.max*rate:(+c.amount||0), paid=clIsSess(c)?clPaidM(c,mk):clPaidAll(c);
-    return {c:c, pl:pl, nd:nd, late:!!(nd&&nd.date<today), pend:clPend(c), agreed:agreed, maxAmt:maxAmt, paid:paid, done:pl?pl.done:0, held:pl?clHeld(c,mk):0, cov:pl?clCoveredM(c,mk):0, exp:pl?pl.exp:0, max:pl?pl.max:0};
+    return {c:c, pl:pl, nd:nd, late:clLateM(c,mk,today), pend:clPendM(c,mk), agreed:agreed, maxAmt:maxAmt, paid:paid, done:pl?pl.done:0, held:pl?clHeld(c,mk):0, cov:pl?clPaidN(c,mk):0, exp:pl?pl.exp:0, max:pl?pl.max:0};
   });
   var sum = function(k){ return rows.reduce(function(a,r){ return a+(r[k]||0); },0); };
   var C = function(h,al){ return {h:h, al:al||''}; };
@@ -16686,12 +16701,12 @@ function clGroupedHTML(p, list){
       last=k; var n=list.filter(function(x){ return clDayKey(x)===k; }).length;
       html+='<tr><td colspan="'+ncol+'" style="padding:7px 10px;font-size:10.5px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);background:var(--bg);'+tS+'border-bottom:1px solid var(--line);">'+(k===7?'Sin día':DAYS[k])+' · '+n+(n===1?' cliente':' clientes')+'</td></tr>';
     }
-    var sess=clIsSess(c), pl=sess?clPlan(c,mk):null, pend=clPend(c), nd=clNextDue(c), late=!!(nd&&nd.date<today);
-    var pendT = pend>0 ? '<span style="font-weight:700;color:'+(late?'var(--bad)':'var(--ink)')+';">'+fmtMoney(pend,cur)+'</span>' : (clCredit(c)>0 ? '<span style="color:var(--good);font-weight:700;">+'+fmtMoney(clCredit(c),cur)+'</span>' : dash);
+    var sess=clIsSess(c), pl=sess?clPlan(c,mk):null, pend=clPendM(c,mk), nd=clNextDueM(c,mk), late=clLateM(c,mk,today);
+    var pendT = pend>0 ? '<span style="font-weight:700;color:'+(late?'var(--bad)':'var(--ink)')+';">'+fmtMoney(pend,cur)+'</span>' : (clCreditM(c,mk)>0 ? '<span style="color:var(--good);font-weight:700;">+'+fmtMoney(clCreditM(c,mk),cur)+'</span>' : dash);
     html+='<tr onclick="openClientEditor(\''+p.id+'\',\''+c.id+'\')" style="cursor:pointer;">'+(mv?'<td style="'+td+tS+'">'+clMoveBtns(p,c)+'</td>':'')+
       '<td style="'+td+tS+'font-weight:700;position:sticky;left:0;background-color:var(--paper);max-width:78px;overflow:hidden;text-overflow:ellipsis;">'+esc(clDispName(c)||'—')+'</td>'+
       '<td style="'+td+tS+'color:var(--ink-soft);">'+esc((clSlot(c).time)||'')+(v.s==='manual'&&clSlot(c).day!=null?' '+DAYS[clSlot(c).day].slice(0,3):'')+'</td>'+
-      '<td style="'+td+tS+'">'+(pl?pl.done+' de '+clHeld(c,mk):dash)+'</td><td style="'+td+tS+'">'+(pl?clCoveredM(c,mk)+' de '+pl.exp:dash)+'</td><td style="'+td+tS+R+'">'+pendT+'</td></tr>';
+      '<td style="'+td+tS+'">'+(pl?pl.done+' de '+clHeld(c,mk):dash)+'</td><td style="'+td+tS+'">'+(pl?clPaidN(c,mk)+' de '+pl.exp:dash)+'</td><td style="'+td+tS+R+'">'+pendT+'</td></tr>';
   });
   return '<div style="overflow-x:auto;border:1px solid var(--line);border-radius:6px;-webkit-overflow-scrolling:touch;"><table style="border-collapse:separate;border-spacing:0;min-width:430px;width:100%;"><thead><tr>'+(mv?'<th style="'+th+'">Mover</th>':'')+'<th style="'+th+'position:sticky;left:0;z-index:2;">Nombre</th><th style="'+th+'">Hora</th><th style="'+th+'">Asistidas</th><th style="'+th+'">Pagadas</th><th style="'+th+R+'">Por cobrar</th></tr></thead><tbody>'+html+'</tbody></table></div><div style="font-size:11px;color:var(--muted);margin-top:6px;">Asistidas: sesiones realizadas de las que ya tocaron este mes. Pagadas: sesiones cubiertas por pagos, de las esperadas.</div>';
 }
@@ -17058,7 +17073,7 @@ function clEditorDraw(){
   // ── Cobro ──
   var cobro='<div style="display:flex;gap:6px;margin:6px 0 4px;">'+chip(sess,'Por sesiones','clSetMode(\'sess\')')+chip(!sess,'Monto acordado','clSetMode(\'fixed\')')+'</div>';
   if(sess){
-    var pl=clPlan(c,mk), r=clRate(c), cov=saved?clPaidN(clStored(),mk):0, pend=saved?clPend(clStored()):0, cr=saved?clCredit(clStored()):0, paidM=saved?clPaidM(clStored(),mk):0;
+    var pl=clPlan(c,mk), r=clRate(c), cov=saved?clPaidN(clStored(),mk):0, pend=saved?clPendM(clStored(),mk):0, cr=saved?clCreditM(clStored(),mk):0, paidM=saved?clPaidM(clStored(),mk):0;
     cobro+=f('cl-rate','Arancel por sesión ('+esc(cur)+')',c.rate||'','0','inputmode="decimal"')+
       '<div style="display:flex;gap:8px;margin-top:10px;">'+stepper('Esperadas este mes',pl.exp,'clStep(\'exp\',-1)','clStep(\'exp\',1)',pl.expDefault?'= todas las posibles':(pl.expInherit?'igual que el mes anterior':''),'clSetExp(this.value)')+
       stepper('Máximo posible',pl.max,'clStep(\'max\',-1)','clStep(\'max\',1)',pl.manualMax?'<span onclick="clMaxAuto()" style="color:var(--accent-text);cursor:pointer;">volver a automático</span>':(pl.occ?'automático: '+pl.occ+' en el mes':'define cuántas caben'),'clSetMax(this.value)')+'</div>'+
@@ -17072,10 +17087,10 @@ function clEditorDraw(){
   } else {
     cobro+=f('cl-amount','Monto acordado ('+esc(cur)+')',c.amount||'','0','inputmode="decimal"')+
       lbl('Fecha de cobro')+'<input id="cl-due" class="finp" type="text" readonly onclick="openCustomDatePicker(\'cl-due\')" style="cursor:pointer;" placeholder="Sin fecha" value="'+esc(c.due||'')+'"/>';
-    if(saved){ var cs=clStored(); cobro+='<div style="display:flex;gap:6px;margin-top:10px;">'+stat('Cobrado',clMoneyShort(clPaidAll(cs),cur),'var(--accent-text)')+stat(clCredit(cs)>0?'Saldo a favor':'Pendiente',clMoneyShort(clCredit(cs)>0?clCredit(cs):clPend(cs),cur),clPend(cs)>0?'var(--bad)':'var(--ink)')+'</div>'; }
+    if(saved){ var cs=clStored(); cobro+='<div style="display:flex;gap:6px;margin-top:10px;">'+stat('Cobrado',clMoneyShort(clPaidAll(cs),cur),'var(--accent-text)')+stat(clCreditM(cs,mk)>0?'Saldo a favor':'Pendiente',clMoneyShort(clCreditM(cs,mk)>0?clCreditM(cs,mk):clPendM(cs,mk),cur),clPendM(cs,mk)>0?'var(--bad)':'var(--ink)')+'</div>'; }
   }
   if(saved){
-    var cs2=clStored(), pendNow=clPend(cs2), hasDebt=pendNow>0;
+    var cs2=clStored(), pendNow=clPendM(cs2,mk), hasDebt=pendNow>0;
     cobro+='<div style="margin-top:12px;background:var(--accent-bg);border-radius:12px;padding:10px 12px;"><div style="font-size:12px;font-weight:700;color:var(--ink);margin-bottom:6px;">'+(hasDebt?'Registrar pago recibido':(sess&&c.payMode==='advance'?'Registrar pago por adelantado':'Registrar pago'))+'</div>'+
       '<div style="display:flex;gap:6px;align-items:center;"><input id="cl-pay" class="finp" inputmode="decimal" placeholder="Monto" value="'+(hasDebt?pendNow:'')+'" style="margin:0;flex:1;min-width:0;"/><input id="cl-paydate" class="finp" type="text" readonly onclick="openCustomDatePicker(\'cl-paydate\')" value="'+today+'" style="margin:0;width:112px;cursor:pointer;font-size:12.5px;"/><button type="button" class="sbtn" style="flex:0 0 auto;padding:11px 14px;font-size:12.5px;" onclick="clPayAdd()">Registrar</button></div>'+
       (hasDebt ? '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;"><span style="font-size:11px;color:var(--muted);align-self:center;">Pagó:</span>'+
@@ -17128,7 +17143,7 @@ function clEditorDraw(){
   var tabBody='';
   if(tabNow==='resumen'){
     if(csv){
-      var rp = sess ? clPlan(csv,mk) : null, rr = sess ? clRate(csv) : 0, rpend = clPend(csv), rcr = clCredit(csv);
+      var rp = sess ? clPlan(csv,mk) : null, rr = sess ? clRate(csv) : 0, rpend = clPendM(csv,mk), rcr = clCreditM(csv,mk);
       tabBody = '<div style="background:var(--bg);border-radius:8px;padding:2px 14px;margin-top:14px;">'+
         (sess ? kv('Esperado del mes',fmtMoney(rp.exp*rr,cur))+kv('Cobrado en el mes',fmtMoney(clPaidM(csv,mk),cur),'var(--accent-text)') : kv('Acordado',fmtMoney(+c.amount||0,cur))+kv('Cobrado',fmtMoney(clPaidAll(csv),cur),'var(--accent-text)'))+
         kv(rcr>0&&rpend<=0?'Saldo a favor':'Por cobrar',fmtMoney(rcr>0&&rpend<=0?rcr:rpend,cur),rpend>0?'var(--bad)':(rcr>0?'var(--accent-text)':'var(--ink)'))+
@@ -17142,7 +17157,7 @@ function clEditorDraw(){
     tabBody = estadoF+horF+'<div style="margin-top:6px;">'+contactF+'</div>'+serviceF+aliasF+lbl('Notas')+'<textarea id="cl-notes" class="finp" rows="3" placeholder="Notas" style="resize:vertical;'+(_pv?'-webkit-text-security:disc;':'')+'">'+esc(c.notes||'')+'</textarea>'+cols+
       (CLE.isNew?'':'<div style="text-align:center;margin-top:22px;"><button type="button" onclick="clDelete()" style="background:none;border:none;color:var(--bad);font-size:13px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">Eliminar '+esc(term.s)+'</button></div>');
   }
-  var pendHd = csv ? clPend(csv) : 0, hdSub = [clState(c.status)[1], clSlotText(c)].filter(Boolean).join(' · ') + (pendHd>0 ? ' · <b style="color:var(--bad);">Por cobrar '+fmtMoney(pendHd,cur)+'</b>' : '');
+  var pendHd = csv ? clPendM(csv,mk) : 0, hdSub = [clState(c.status)[1], clSlotText(c)].filter(Boolean).join(' · ') + (pendHd>0 ? ' · <b style="color:var(--bad);">Por cobrar '+fmtMoney(pendHd,cur)+'</b>' : '');
   var tabsH = '<div style="display:flex;gap:18px;border-bottom:1px solid var(--line);margin:14px 0 0;overflow-x:auto;">'+TABS.map(function(t){ var on=tabNow===t[0]; return '<button type="button" onclick="clGoTab(\''+t[0]+'\')" style="flex:none;background:none;border:none;border-bottom:2px solid '+(on?'var(--accent)':'transparent')+';margin-bottom:-1px;padding:9px 0;font-size:13.5px;font-weight:'+(on?'800':'600')+';color:'+(on?'var(--ink)':'var(--muted)')+';cursor:pointer;font-family:Inter,sans-serif;">'+t[1]+'</button>'; }).join('')+'</div>';
   var barH = '<div style="position:sticky;bottom:-16px;background:var(--paper);padding:12px 0 4px;margin-top:18px;border-top:1px solid var(--line);display:flex;gap:8px;">'+
     '<button type="button" onclick="clSave()" style="flex:1;background:var(--accent);color:#fff;border:none;border-radius:6px;padding:12px;font-size:13.5px;font-weight:800;cursor:pointer;font-family:Inter,sans-serif;">Guardar</button>'+
@@ -36134,7 +36149,7 @@ proCapturePendingFromURL();
 // Aquí se compara APP_VERSION con version.json (siempre pedido sin caché).
 // Los datos viven en localStorage/Firebase, que NO se tocan al recargar.
 // IMPORTANTE: al publicar una versión nueva, cambiar el número aquí Y en version.json.
-var APP_VERSION = '2026.11.26.233';
+var APP_VERSION = '2026.11.26.234';
 function checkForUpdate(){
   fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
     .then(function(r){ return r.json(); })
