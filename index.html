@@ -16466,6 +16466,50 @@ function clVMk(pid){
   var p = clProj(pid || window._clvPid || (window.CLE && CLE.pid)), off = p ? ((clView(p).off)||0) : 0, n = new Date(); var d = new Date(n.getFullYear(), n.getMonth()+off, 1);
   return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2);
 }
+// Fechas para sesiones que se agregan a mano en un mes pasado: caen en los días reales de la tarea (los libres); lo que sobre va al último día del mes.
+function clSlotsFree(c, mk, skipIds){
+  var sk = {}; (skipIds||[]).forEach(function(i){ sk[i]=1; });
+  var used = (c.log||[]).filter(function(l){ return !sk[l.id] && (l.date||'').slice(0,7)===mk; });
+  return clOccIn(c, clMonthStart(mk), clMonthEnd(mk)).filter(function(o){ return !used.some(function(l){ return l.date===o.date && (!l.taskId || l.taskId===o.taskId); }); });
+}
+function clSessDates(c, mk, k){
+  var out = [], today = clMk();
+  if(mk>=today || !clTasks(c).length){ for(var i=0;i<k;i++) out.push(clDateIn(mk)); return out; }
+  var sl = clSlotsFree(c, mk, []), seen = {};
+  sl.forEach(function(o){ if(out.length<k && !seen[o.date]){ seen[o.date]=1; out.push(o.date); } });
+  while(out.length<k) out.push(clMonthEnd(mk));
+  return out;
+}
+// Meses pasados con varias sesiones sueltas puestas en una misma fecha (así quedaban antes): se pueden repartir según la tarea.
+function clDupMonths(c){
+  if(!clIsSess(c) || !clTasks(c).length) return [];
+  var cur = clMk(), g = {};
+  (c.log||[]).forEach(function(l){ var m = (l.date||'').slice(0,7); if(!m || m>=cur || l.taskId) return; (g[m+'|'+l.date] = g[m+'|'+l.date]||[]).push(l.id); });
+  var out = {}; Object.keys(g).forEach(function(k){ if(g[k].length>=2){ var m = k.split('|')[0]; (out[m] = out[m]||[]).push.apply(out[m], g[k]); } });
+  return Object.keys(out).sort().map(function(m){ return {mk:m, ids:out[m]}; });
+}
+function clSpreadDup(c){
+  var n = 0;
+  clDupMonths(c).forEach(function(g){
+    var sl = clSlotsFree(c, g.mk, g.ids), dates = []; sl.forEach(function(o){ if(dates.indexOf(o.date)<0) dates.push(o.date); });
+    g.ids.forEach(function(id, i){ var l = c.log.find(function(x){ return x.id===id; }); if(l && dates[i] && l.date!==dates[i]){ l.date = dates[i]; n++; } });
+  });
+  return n;
+}
+function clDupMsg(c){ var ms = clDupMonths(c).map(function(g){ return REG_MONTHS_FULL[+g.mk.slice(5)-1]+' ('+g.ids.length+')'; }); return ms.join(', '); }
+function clAskDup(){
+  var c = clStored(); if(!c) return; var ms = clDupMsg(c); if(!ms) return;
+  clAct(function(cc){ cc.dupAsked = true; });
+  clAsk('Sesiones en la misma fecha', 'Hay sesiones de meses pasados anotadas todas en un mismo día: '+ms+'. ¿Las reparto en los días en que cae su tarea? Después puedes cambiar cualquier fecha a mano.', 'Repartir', function(){ clSpreadNow(); });
+}
+function clSpreadNow(){ var sn = null, pid = null, cid = null, n = 0; clAct(function(c,p){ sn = clSnap(c,p); pid = p.id; cid = c.id; n = clSpreadDup(c); }); if(sn) toastUndo(n ? n+' sesión'+(n===1?'':'es')+' con su fecha' : 'No había fechas libres para repartir', function(){ clUnsnap(pid, cid, sn); }); }
+function clLogDate(id){
+  var c = clStored(), l = c && (c.log||[]).find(function(x){ return x.id===id; }); if(!l) return;
+  var old = document.getElementById('cl-ld'); if(old) old.remove();
+  var inp = document.createElement('input'); inp.type = 'hidden'; inp.id = 'cl-ld'; inp.value = l.date||todayStr(); document.body.appendChild(inp);
+  inp.addEventListener('input', function(){ var v = inp.value; inp.remove(); if(!v) return; clAct(function(cc){ var x = cc.log.find(function(q){ return q.id===id; }); if(x) x.date = v; }); });
+  openCustomDatePicker('cl-ld');
+}
 function clDateIn(mk){ var cur = clMk(); if(mk===cur) return todayStr(); return mk<cur ? clMonthEnd(mk) : clMonthStart(mk); }
 function clMonthNav(pid, d){ var p = clProj(pid); if(!p) return; var v = clView(p); v.off = Math.max(-36, Math.min(1, (v.off||0)+d)); renderProjectContent(); }
 function clMonthNavHTML(p, mk){
@@ -16876,7 +16920,7 @@ function clPayReduce(c,p,pay,amt){
   if(reg){ reg.entries=reg.entries.map(function(e){ return e.id===pay.entryId?Object.assign({},e,{amount:left,ts:Date.now()}):e; }); reg.updatedAt=new Date().toISOString(); }
 }
 // números editables: "7/10" se cambia escribiendo, sin vínculo con tareas
-function clSetDone(n){ n=Math.max(0,Math.round(+n||0)); clAct(function(c){ var mk=clVMk(CLE.pid), cur=clDoneM(c,mk); if(n>cur){ for(var i=cur;i<n;i++) c.log.push({id:uid(),date:clDateIn(mk),taskId:null,rate:clRate(c)}); } else { for(var k=cur;k>n;k--){ var ix=-1,best='',bt=false; c.log.forEach(function(l,j){ if((l.date||'').slice(0,7)!==mk) return; var nt=!l.taskId; if((nt&&!bt)||(nt===bt&&l.date>=best)){ best=l.date; ix=j; bt=nt; } }); if(ix>=0){ var l0=c.log[ix]; c.log.splice(ix,1); if(l0.taskId){ var t=S.tasks.find(function(x){return x.id===l0.taskId;}); if(t && t.done && taskEntryDate(t)===l0.date){ t.done=false; t.prog=0; } } } } } }); }
+function clSetDone(n){ n=Math.max(0,Math.round(+n||0)); clAct(function(c){ var mk=clVMk(CLE.pid), cur=clDoneM(c,mk); if(n>cur){ var ds=clSessDates(c,mk,n-cur); for(var i=cur;i<n;i++) c.log.push({id:uid(),date:ds[i-cur],taskId:null,rate:clRate(c)}); } else { for(var k=cur;k>n;k--){ var ix=-1,best='',bt=false; c.log.forEach(function(l,j){ if((l.date||'').slice(0,7)!==mk) return; var nt=!l.taskId; if((nt&&!bt)||(nt===bt&&l.date>=best)){ best=l.date; ix=j; bt=nt; } }); if(ix>=0){ var l0=c.log[ix]; c.log.splice(ix,1); if(l0.taskId){ var t=S.tasks.find(function(x){return x.id===l0.taskId;}); if(t && t.done && taskEntryDate(t)===l0.date){ t.done=false; t.prog=0; } } } } } }); }
 function clSetPaidOld(n){ n=Math.max(0,Math.round(+n||0)); clAct(function(c,p){ var r=clRate(c); if(!(r>0)){ toast('Primero define el arancel'); return; } var mk2=clVMk(CLE.pid), cur=clCoveredM(c,mk2), diff=n-cur; if(diff>0) clAddPay(c,p,diff*r,clDateIn(mk2)); else if(diff<0){ var need=-diff*r; c.pays.slice().sort(function(a,b){ var am=(a.date||'').slice(0,7)===mk2, bm=(b.date||'').slice(0,7)===mk2; if(am!==bm) return am?1:-1; return clDateCmp(a,b); }).reverse().forEach(function(x){ if(need<=0.5) return; var take=Math.min(need,x.amount); clPayReduce(c,p,x,take); need-=take; }); } }); }
 // «Pagadas» es del mes que se mira: cada + suma un pago de una sesión en ese mes y cada − quita uno de ese mes (número y montos se mueven juntos).
 function clSetPaid(n){ n=Math.max(0,Math.round(+n||0)); clAct(function(c,p){ var r=clRate(c); if(!(r>0)){ toast('Primero define el arancel'); return; } var mk2=clVMk(CLE.pid), cur=clPaidN(c,mk2), diff=n-cur;
@@ -17275,6 +17319,7 @@ function openClientEditor(pid, cid){
   var ov=document.createElement('div'); ov.className='overlay'; ov.id='cl-editor'; ov.style.zIndex=850;
   ov.addEventListener('click',function(e){ if(e.target===ov) clClose(); });
   document.body.appendChild(ov); clEditorDraw();
+  if(ex && !ex.dupAsked && clDupMonths(ex).length) setTimeout(function(){ if(CLE && CLE.c.id===ex.id) clAskDup(); }, 600);
 }
 function clClose(force){
   if(!CLE){ var o0=document.getElementById('cl-editor'); if(o0) o0.remove(); return; }
@@ -17500,7 +17545,7 @@ function clEditorDraw(){
     var open=CLE.openSec.hist;
     hist=blk('Historial · '+items.length,'',
       '<span><button type="button" onclick="clSecToggle(\'hist\')" style="background:none;border:none;color:var(--accent-text);font-size:12px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">'+(open?'Ocultar':'Ver')+'</button>'+(items.length?'<button type="button" onclick="clHistCSV()" style="background:none;border:none;color:var(--accent-text);font-size:12px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;margin-left:10px;">Exportar CSV</button>':'')+'</span>');
-    if(open) hist=hist.replace(/<\/div>$/,'')+(items.length?items.slice(0,60).map(function(it){ return '<div style="display:flex;align-items:center;gap:8px;padding:7px 2px;border-bottom:1px solid var(--line-soft);font-size:12.5px;"><span style="color:var(--muted);width:60px;flex-shrink:0;">'+formatDateShort(it.d)+'</span><span style="flex:1;color:var(--ink);">'+it.t+'</span>'+(it.k==='p'?'<b style="color:var(--accent-text);">+'+fmtMoney(it.a,cur)+'</b>':(sess?'<span style="color:var(--muted);">'+fmtMoney(it.a,cur)+'</span>':''))+'<button type="button" onclick="'+(it.k==='p'?'clPayDel':'clLogDel')+'(\''+it.id+'\')" style="background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;line-height:1;">×</button></div>'; }).join(''):'<div style="font-size:12px;color:var(--muted);padding:6px 0;">Todavía no hay movimientos.</div>')+'</div>';
+    if(open) hist=hist.replace(/<\/div>$/,'')+(items.length?items.slice(0,60).map(function(it){ return '<div style="display:flex;align-items:center;gap:8px;padding:7px 2px;border-bottom:1px solid var(--line-soft);font-size:12.5px;"><span '+(it.k==='s'?'onclick="clLogDate(\''+it.id+'\')" title="Cambiar fecha" style="color:var(--accent-text);width:60px;flex-shrink:0;cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;"':'style="color:var(--muted);width:60px;flex-shrink:0;"')+'>'+formatDateShort(it.d)+'</span><span style="flex:1;color:var(--ink);">'+it.t+'</span>'+(it.k==='p'?'<b style="color:var(--accent-text);">+'+fmtMoney(it.a,cur)+'</b>':(sess?'<span style="color:var(--muted);">'+fmtMoney(it.a,cur)+'</span>':''))+'<button type="button" onclick="'+(it.k==='p'?'clPayDel':'clLogDel')+'(\''+it.id+'\')" style="background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer;line-height:1;">×</button></div>'; }).join(''):'<div style="font-size:12px;color:var(--muted);padding:6px 0;">Todavía no hay movimientos.</div>')+(items.length?'<div style="font-size:11px;color:var(--muted);margin-top:6px;">Toca la fecha de una sesión para cambiarla.</div>':'')+(clDupMsg(cs3)?'<button type="button" onclick="clSpreadNow()" style="display:block;margin-top:8px;background:none;border:none;color:var(--accent-text);font-size:12px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;padding:2px 0;">Repartir sesiones que están en la misma fecha</button>':'')+'</div>';
   }
   // ── Tareas ──
   var tareas='';
@@ -36542,7 +36587,7 @@ proCapturePendingFromURL();
 // Aquí se compara APP_VERSION con version.json (siempre pedido sin caché).
 // Los datos viven en localStorage/Firebase, que NO se tocan al recargar.
 // IMPORTANTE: al publicar una versión nueva, cambiar el número aquí Y en version.json.
-var APP_VERSION = '2026.11.26.237';
+var APP_VERSION = '2026.11.26.238';
 function checkForUpdate(){
   fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
     .then(function(r){ return r.json(); })
