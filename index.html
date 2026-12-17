@@ -2864,7 +2864,7 @@ function loadState(){
     var smfr=localStorage.getItem('og6-simplemodefabreset');if(smfr!==null)S.simpleModeFabReset=smfr==='1';
     var cst=localStorage.getItem('og6-calsubtab');if(cst)S.calendariosSubTab=cst;
     var ghw=localStorage.getItem('og6-ganttweekends');if(ghw!==null)S.ganttHideWeekends=ghw==='1';
-    try{ S.gnSnooze = localStorage.getItem('og6-gnsnooze')||''; }catch(e){}
+    try{ S.gnSnooze = localStorage.getItem('og6-gnsnooze')||''; S.horarioDense = localStorage.getItem('og6-horariodense')==='1'; }catch(e){}
     var ua=localStorage.getItem('og6-useravatar');if(ua)S.userAvatar=ua;
     var nt=localStorage.getItem('og6-notiftiming');if(nt){
       var ntParsed=JSON.parse(nt);
@@ -3172,6 +3172,7 @@ function _saveStateNow(){
     _lsSet('og6-calsubtab',S.calendariosSubTab||'semanal');
     _lsSet('og6-ganttweekends',S.ganttHideWeekends?'1':'0');
     _lsSet('og6-gnsnooze',S.gnSnooze||'');
+    _lsSet('og6-horariodense',S.horarioDense?'1':'0');
     if(S.userAvatar) _lsSet('og6-useravatar',S.userAvatar);
     else localStorage.removeItem('og6-useravatar'); // BUGFIX: si se quita la foto, antes quedaba huérfana y volvía a aparecer al recargar
     _lsSet('og6-notiftiming',JSON.stringify(S.notifTiming||{hh:0,mm:15}));
@@ -5438,6 +5439,7 @@ function weekRangeLabel(offset){
   var sameMonth = monday.getMonth()===sunday.getMonth();
   return monday.getDate()+(sameMonth?'':' '+mShort[monday.getMonth()])+' – '+sunday.getDate()+' '+mShort[sunday.getMonth()];
 }
+function toggleHorarioDense(){ S.horarioDense = !S.horarioDense; saveState(); render(); }
 function weekNav(delta){
   var next = (S.horarioWeekOffset||0) + delta;
   S.horarioWeekOffset = Math.max(-52, Math.min(52, next));
@@ -5467,7 +5469,9 @@ function renderHorarioSemanal(){
       (offset!==0?'<button onclick="weekGoToday()" style="background:var(--accent-bg);color:var(--accent-text);border:none;border-radius:8px;padding:3px 9px;font-size:11px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">Hoy</button>':'')+
     '</div>'+
     '<button onclick="weekNav(1)" style="background:none;border:none;color:var(--muted);font-size:22px;cursor:pointer;padding:2px 10px;line-height:1;">›</button>'+
-  '</div>';
+  '</div>'+
+  '<div style="display:flex;justify-content:flex-end;padding:0 16px 8px;"><button type="button" onclick="toggleHorarioDense()" style="background:'+(S.horarioDense?'var(--accent-bg)':'none')+';border:1.5px solid '+(S.horarioDense?'var(--accent)':'var(--line)')+';color:'+(S.horarioDense?'var(--accent-text)':'var(--ink-soft)')+';border-radius:6px;font-size:12px;font-weight:700;padding:6px 10px;cursor:pointer;font-family:Inter,sans-serif;">'+(S.horarioDense?'Vista compacta · activa':'Vista compacta')+'</button></div>';
+  weekHeader = weekHeader.replace('padding:0 16px 12px;','padding:0 16px 4px;');
 
   if(!items.length){
     return weekHeader+'<div style="text-align:center;padding:48px 24px;">'+
@@ -5484,9 +5488,10 @@ function renderHorarioSemanal(){
   var minH = Math.max(0, Math.min.apply(null,hoursUsed)-1);
   var maxH = Math.min(23, Math.max.apply(null,hoursUsed)+1);
 
-  var HOURCOL = 40, COLW = activeDays.length<=5 ? 68 : 56;
+  var DENSE = !!S.horarioDense;
+  var HOURCOL = DENSE ? 30 : 40, COLW = DENSE ? Math.max(38, Math.floor(((window.innerWidth||390)-16-HOURCOL-10)/activeDays.length)) : (activeDays.length<=5 ? 68 : 56);
   var cols = 'grid-template-columns:'+HOURCOL+'px repeat('+activeDays.length+','+COLW+'px);';
-  var ROWH = 56; // px por bloque de 1 hora
+  var ROWH = DENSE ? 34 : 56; // px por bloque de 1 hora
 
   // ── Construir mapa de tareas por celda día+hora ───────────────────────────
   // Cada tarea va al slot de su hora de inicio.
@@ -5561,7 +5566,7 @@ function renderHorarioSemanal(){
           var startMin = ev.startMin;
           var topPx = Math.round((startMin % 60)/60*ROWH);
           var dur = t.duracion||60;
-          var taskH = Math.max(20, Math.round(dur/60*ROWH)-2);
+          var taskH = Math.max(DENSE?14:20, Math.round(dur/60*ROWH)-2);
           var durLabel = dur>=60
             ? Math.floor(dur/60)+'h'+(dur%60?String(dur%60).padStart(2,'0'):'')
             : dur+'min';
@@ -5578,8 +5583,8 @@ function renderHorarioSemanal(){
             'background:'+(dn?'var(--line-soft)':'var(--accent-bg)')+';'+
             'color:'+(dn?'var(--muted-soft)':'var(--accent-text)')+';'+
             'border-left:3px solid '+accent+';'+
-            'border-radius:0 5px 5px 0;padding:2px 4px;'+
-            'font-size:10px;font-weight:600;line-height:1.3;'+
+            'border-radius:0 5px 5px 0;padding:'+(DENSE?'1px 3px':'2px 4px')+';'+
+            'font-size:'+(DENSE?'9':'10')+'px;font-weight:600;line-height:1.25;'+
             'overflow:hidden;cursor:pointer;'+
             'text-decoration:'+(dn?'line-through':'none')+';'+
             'box-shadow:0 1px 4px rgba(0,0,0,.1);z-index:2;box-sizing:border-box;">'+
@@ -11797,7 +11802,16 @@ function mColSectionHTML(){
   var chip = function(on, txt, fn){ return '<button type="button" onclick="'+fn+'" style="padding:6px 12px;border:1.5px solid '+(on?'var(--accent)':'var(--line)')+';background:'+(on?'var(--accent-bg)':'transparent')+';color:'+(on?'var(--accent-text)':'var(--ink-soft)')+';border-radius:12px;font-size:12px;font-weight:600;cursor:pointer;font-family:Inter,sans-serif;">'+txt+'</button>'; };
   var tg = function(on, label, fn){ return '<div style="display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:8px;padding:9px 12px;margin-bottom:6px;"><div style="flex:1;font-size:13px;font-weight:600;color:var(--ink);">'+label+'</div><button type="button" class="tog" onclick="'+fn+'" style="background:'+(on?'var(--accent)':'var(--muted-soft)')+';"><span class="tok" style="left:'+(on?22:2)+'px;"></span></button></div>'; };
   var h = mSecLabel('Colección'), multi = M.hasQty && M.qty>1 && !perItem, ids = (t.colIds && t.colIds.length) ? t.colIds : (t.colId ? [t.colId] : []);
-  if(!ids.length && !perItem && !M.colOpen && !(M.hasCL && (M.checklist||[]).some(function(i){return i.colId;}))){
+  if(!perItem && !(M.hasCL && (M.checklist||[]).length)){
+    h += '<div style="display:flex;gap:6px;margin-bottom:10px;">'+[[false,'Un elemento'],[true,'Toda la colección']].map(function(o){ var on = !!t.colGroup===o[0]; return '<button type="button" onclick="mColGroupMode('+o[0]+')" style="flex:1;padding:9px 6px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;border:1.5px solid '+(on?'var(--accent)':'var(--line)')+';background:'+(on?'var(--accent-bg)':'transparent')+';color:'+(on?'var(--accent-text)':'var(--ink-soft)')+';">'+o[1]+'</button>'; }).join('')+'</div>';
+    if(t.colGroup){
+      h += '<div style="font-size:12px;color:var(--muted);margin-bottom:8px;line-height:1.5;">Al completar la tarea eliges qué avanzaste dentro de esa colección. Sirve para tareas como «Leer» sin atarlas a un solo libro.</div>'+
+        '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">'+COL_GROUPS.map(function(g){ var on = t.colGroup===g[0]; return '<button type="button" onclick="mSetColGroup(\''+g[0]+'\')" style="padding:7px 13px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;font-family:Inter,sans-serif;border:1.5px solid '+(on?'var(--accent)':'var(--line)')+';background:'+(on?'var(--accent-bg)':'transparent')+';color:'+(on?'var(--accent-text)':'var(--ink-soft)')+';">'+g[1]+'</button>'; }).join('')+'</div>'+
+        tg(t.colAsk!==false, 'Preguntarme al completar la tarea', 'mColToggle(\'colAsk\')')+tg(t.idShow!==false, 'Mostrar en el nombre de la tarea', 'mColToggle(\'idShow\')')+'<div style="height:8px;"></div>';
+      return '<div id="m-col-sec">'+h+'</div>';
+    }
+  }
+  if(!ids.length && !perItem && !t.colGroup && !M.colOpen && !(M.hasCL && (M.checklist||[]).some(function(i){return i.colId;}))){
     return '<div id="m-col-sec">'+h+'<button type="button" onclick="M.colOpen=true;mColRedraw()" style="width:100%;margin-bottom:12px;padding:12px;border:1.5px dashed var(--line);border-radius:12px;background:none;color:var(--accent-text);font-size:13px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">+ Conectar con mi colección</button></div>';
   }
   if(M.hasCL && (M.checklist||[]).length){
@@ -11853,7 +11867,9 @@ function mColMulti(id){
   if(i>=0) ids.splice(i,1); else { ids.push(id); if(ids.length>max) ids.shift(); }
   t.colIds = ids.length>1 ? ids : []; t.colId = ids[0]||null; mColRedraw();
 }
-function mSetCol(id){ M.task.colId = id||null; M.task.colIds = []; if(!id){ M.task.colAsk=true; } mColRedraw(); }
+function mColGroupMode(on){ var t = M.task; if(on){ t.colGroup = t.colGroup || 'lectura'; t.colId = null; t.colIds = []; t.colAsk = true; } else { delete t.colGroup; } M.colOpen = true; mColRedraw(); }
+function mSetColGroup(g){ M.task.colGroup = g; mColRedraw(); }
+function mSetCol(id){ if(id) delete M.task.colGroup; M.task.colId = id||null; M.task.colIds = []; if(!id){ M.task.colAsk=true; } mColRedraw(); }
 function mColMode(perItem){
   if(!!M.task.colPerItem===!!perItem) return;
   M.task.colPerItem = !!perItem;
@@ -11865,6 +11881,10 @@ function mColToggle(k){ var cur = (k==='colAsk'||k==='idShow') ? M.task[k]!==fal
 var CS = null;
 function colMaybeSheet(taskId, itemId, pre){
   var t = S.tasks.find(function(x){return x.id===taskId;}); if(!t || t.colAsk===false || featureLocked('coleccion')) return;
+  if(!itemId && colTaskGroup(t) && !colTargetFor(t,null)){
+    colChoose({taskId:taskId, grp:t.colGroup, exclude:[], title:'¿Qué avanzaste?', sub:'Elige de tu colección o agrega uno nuevo.', skipLabel:'Omitir', onPick:function(id){ colSheetOpenFor(taskId, id, pre, [], 1, []); }});
+    return;
+  }
   var _itm = itemId ? (t.checklist||[]).find(function(i){return i.id===itemId;}) : null;
   var ids = (!itemId && t.colIds && t.colIds.length>1) ? t.colIds.slice() : ((_itm && _itm.colIds && _itm.colIds.length>1) ? _itm.colIds.slice() : [colTargetFor(t, itemId)]);
   var its = ids.map(function(i){ return i && colItem(i); }).filter(Boolean); if(!its.length) return;
@@ -11872,11 +11892,11 @@ function colMaybeSheet(taskId, itemId, pre){
   if(!live.length){ if(!itemId) colNextPick(taskId, its[0].id); return; }   // ya terminado: se ofrece vincular otro, sin abrir la ventana
   colSheetOpenFor(taskId, live[0].id, pre, live.slice(1).map(function(x){return x.id;}), live.length);
 }
-function colSheetOpenFor(taskId, id, pre, queue, total){
+function colSheetOpenFor(taskId, id, pre, queue, total, saved){
   var it = colItem(id); if(!it) return;
   var cfg = colSheetCfg(), f = colFieldsFor(it.type).filter(function(k){return cfg[k];});
   if(!f.length) return;
-  CS = {id:it.id, taskId:taskId, pre:!!pre, queue:queue||[], total:total||1, d:{pagesRead:it.pagesRead||'', done:false, rating:it.rating||0, quote:'', qpage:'', note:''}, open:false};
+  CS = {id:it.id, taskId:taskId, saved:saved||[], pre:!!pre, queue:queue||[], total:total||1, d:{pagesRead:it.pagesRead||'', done:false, rating:it.rating||0, quote:'', qpage:'', note:''}, open:false};
   removeOverlay('col-sheet');
   var ov = document.createElement('div'); ov.className='overlay'; ov.id='col-sheet'; ov.style.zIndex = 650;
   ov.addEventListener('click',function(e){ if(e.target===ov) removeOverlay('col-sheet'); });
@@ -11888,7 +11908,7 @@ function colSheetDraw(){
   var d = CS.d, cfg = colSheetCfg(), f = colFieldsFor(it.type), show = function(k){ return cfg[k] && f.indexOf(k)>=0; };
   var lbl = function(t){ return '<div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin:12px 0 6px;">'+t+'</div>'; };
   var h = '<div class="sheet"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;"><span class="serif" style="font-weight:700;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(it.title)+'</span>'+
-    '<button onclick="CS.open=!CS.open;colSheetDraw()" aria-label="Personalizar" style="background:none;border:none;color:var(--muted);cursor:pointer;padding:6px;display:flex;">'+ico('gear',19,1.8)+'</button></div>'+
+    (CS.taskId?'<button type="button" onclick="colSheetChange()" style="background:none;border:none;color:var(--accent-text);font-size:13px;font-weight:700;cursor:pointer;padding:6px 4px;font-family:Inter,sans-serif;flex-shrink:0;">Cambiar</button>':'')+'<button onclick="CS.open=!CS.open;colSheetDraw()" aria-label="Personalizar" style="background:none;border:none;color:var(--muted);cursor:pointer;padding:6px;display:flex;">'+ico('gear',19,1.8)+'</button></div>'+
     '<div style="font-size:12px;color:var(--muted);margin-bottom:4px;">Todo es opcional.'+(CS.total>1?' · '+(CS.total-CS.queue.length)+' de '+CS.total:'')+'</div>';
   if(CS.open){
     h += '<div style="background:var(--bg);border-radius:12px;padding:10px 12px;margin:8px 0;"><div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Qué preguntar</div>'+
@@ -11899,12 +11919,13 @@ function colSheetDraw(){
   if(show('rating')) h += lbl('Valoración')+colRateHTML('cs');
   if(show('quote')) h += lbl('Cita')+'<textarea class="finp" rows="2" placeholder="Escribe o pega una cita…" oninput="CS.d.quote=this.value" style="width:100%;box-sizing:border-box;font-family:Inter,sans-serif;">'+esc(d.quote)+'</textarea>'+(it.type==='libro'?'<input class="finp" placeholder="Página (opcional)" value="'+esc(d.qpage)+'" oninput="CS.d.qpage=this.value" style="width:140px;"/>':'');
   if(show('note')) h += lbl('Nota')+'<textarea class="finp" rows="2" placeholder="¿Qué te dejó?" oninput="CS.d.note=this.value" style="width:100%;box-sizing:border-box;font-family:Inter,sans-serif;">'+esc(d.note)+'</textarea>';
-  h += '<div style="display:flex;gap:8px;margin-top:16px;"><button class="cbtn" style="flex:1;" onclick="colSheetSkip()">Omitir</button><button class="sbtn" style="flex:1;" onclick="colSheetSave()">Guardar</button></div></div>';
+  h += '<div style="display:flex;gap:8px;margin-top:16px;"><button class="cbtn" style="flex:1;" onclick="colSheetSkip()">Omitir</button><button class="sbtn" style="flex:1;" onclick="colSheetSave()">Guardar</button></div>'+
+    (CS.taskId?'<button type="button" onclick="colSheetSave(true)" style="width:100%;margin-top:8px;background:none;border:1.5px solid var(--line);border-radius:8px;padding:11px;font-size:13px;font-weight:700;color:var(--ink);cursor:pointer;font-family:Inter,sans-serif;">Guardar y agregar otro</button>':'')+'</div>';
   var keep = ov.querySelector('textarea:focus'); if(keep) return; // no redibujar mientras escribe
   brPutSheet(ov, h);
 }
 function colSheetCfgSet(k, on){ S.colSheet = Object.assign({}, S.colSheet||{}); S.colSheet[k] = !!on; saveState(); colSheetDraw(); }
-function colSheetSave(){
+function colSheetSave(more){
   var it = colItem(CS.id); if(!it){ removeOverlay('col-sheet'); return; }
   if(CS.pre){ var _pt = S.tasks.find(function(x){ return x.id===CS.taskId; }); if(_pt) setTimeout(function(){ preMark(_pt,'col'); }, 50); }
   var d = CS.d, cfg = colSheetCfg(), f = colFieldsFor(it.type), has = function(k){ return cfg[k] && f.indexOf(k)>=0; };
@@ -11921,8 +11942,9 @@ function colSheetSave(){
     if(dv>0) skLogAdd(it.skill, dv, todayStr(), 'col:'+it.id);
   }
   colTouch(it); try{ chalSync(); }catch(e){}
-  var _fin = it.status==='listo' && !wasDone, _tid = CS.taskId, _q = CS.queue||[], _pre = CS.pre, _tot = CS.total;
+  var _fin = it.status==='listo' && !wasDone, _tid = CS.taskId, _q = CS.queue||[], _pre = CS.pre, _tot = CS.total, _sv = (CS.saved||[]).concat([it.id]);
   removeOverlay('col-sheet'); try{ var cv=document.getElementById('col-view'); if(cv) colDraw(); }catch(e){} render(); toast('✓ Guardado en tu colección');
+  if(more && _tid){ setTimeout(function(){ colChooseMore(_tid, it, _sv, _pre); }, 350); return; }
   colSheetAfter(_tid, _fin ? it.id : null, _q, _pre, _tot);
 }
 function colSheetSkip(){ var _tid = CS&&CS.taskId, _q = (CS&&CS.queue)||[], _pre = CS&&CS.pre, _tot = CS&&CS.total; removeOverlay('col-sheet'); if(_tid) colSheetAfter(_tid, null, _q, _pre, _tot); }
@@ -11932,20 +11954,17 @@ function colSheetAfter(taskId, finishedId, queue, pre, total){
     else if(queue.length) colSheetOpenFor(taskId, queue[0], pre, queue.slice(1), total);
   }, 450);
 }
-// Al terminar un elemento: ofrecer vincular otro (solo los que aún no están terminados).
+// Al terminar un elemento al que la tarea estaba vinculada: ofrecer seguir con otro ya registrado o agregar uno nuevo.
 function colNextPick(taskId, oldId, done){
-  var t = S.tasks.find(function(x){ return x.id===taskId; }); if(!t || t.colPerItem) { if(done) done(); return; }
-  var old = colItem(oldId), cands = colLive().filter(function(x){ return x.status!=='listo' && x.id!==oldId && (!old || (COL_GROUPS.find(function(g){return g[2].indexOf(old.type)>=0;})||[0,0,[x.type]])[2].indexOf(x.type)>=0) && !((t.colIds||[]).indexOf(x.id)>=0); });
-  if(!cands.length){ if(done) done(); return; }
+  var t = S.tasks.find(function(x){ return x.id===taskId; }); if(!t || t.colPerItem){ if(done) done(); return; }
+  var ids = (t.colIds && t.colIds.length) ? t.colIds.slice() : (t.colId ? [t.colId] : []);
+  if(ids.indexOf(oldId)<0){ if(done) done(); return; }   // la tarea no dependía de este elemento
+  var old = colItem(oldId), g = old ? COL_GROUPS.find(function(q){ return q[2].indexOf(old.type)>=0; }) : null;
   window._cnpDone = done || null;
-  removeOverlay('col-next');
-  var ov = document.createElement('div'); ov.className='overlay'; ov.id='col-next'; ov.style.zIndex = 660;
-  ov.addEventListener('click',function(e){ if(e.target===ov){ removeOverlay('col-next'); var d=window._cnpDone; window._cnpDone=null; if(d) d(); } });
-  document.body.appendChild(ov);
-  brPutSheet(ov, '<div class="sheet" style="max-height:80vh;overflow-y:auto;"><div class="serif" style="font-weight:700;font-size:18px;">'+(old?'¿Qué sigue después de «'+esc(old.title)+'»?':'¿Qué sigue?')+'</div>'+
-    '<div style="font-size:13px;color:var(--muted);margin:3px 0 12px;">Elige con qué seguirá vinculada esta tarea.</div>'+
-    cands.map(function(x){ var c = COL_COLORS[x.type]||'#7d8a96'; return '<button type="button" onclick="colNextSet(\''+taskId+'\',\''+oldId+'\',\''+x.id+'\')" style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;margin-bottom:6px;border-radius:12px;cursor:pointer;font-family:Inter,sans-serif;border:1.5px solid var(--line);background:var(--paper);"><span style="width:30px;height:30px;border-radius:8px;background:'+c+'22;color:'+c+';display:flex;align-items:center;justify-content:center;flex-shrink:0;">'+ico('book',16,1.7)+'</span><span style="flex:1;min-width:0;"><b style="display:block;font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(x.title)+'</b><span style="display:block;font-size:12px;color:var(--muted);">'+esc(x.author||'')+'</span></span></button>'; }).join('')+
-    '<button type="button" onclick="colNextSet(\''+taskId+'\',\''+oldId+'\',null)" style="width:100%;margin-top:4px;padding:11px;border:1.5px dashed var(--line);background:none;border-radius:12px;color:var(--muted);font-size:13px;font-weight:600;cursor:pointer;font-family:Inter,sans-serif;">No vincular otro por ahora</button></div>');
+  colChoose({taskId:taskId, grp:g?g[0]:null, exclude:ids.concat([oldId]), title:old?'Terminaste «'+old.title+'». ¿Qué sigue?':'¿Qué sigue?',
+    sub:'Elige con qué seguirá vinculada esta tarea o agrega uno nuevo.', skipLabel:'No vincular otro',
+    onPick:function(id){ colNextSet(taskId, oldId, id); }, onSkip:function(){ colNextSet(taskId, oldId, null); },
+    onDismiss:function(){ var d = window._cnpDone; window._cnpDone = null; if(d) d(); }});
 }
 function colNextSet(taskId, oldId, newId){
   var t = S.tasks.find(function(x){ return x.id===taskId; });
@@ -11955,7 +11974,79 @@ function colNextSet(taskId, oldId, newId){
     t.colIds = ids.length>1 ? ids : []; t.colId = ids[0]||null; t.updatedAt = Date.now(); saveState(); render();
     if(newId) toast('✓ Ahora vinculada a «'+((colItem(newId)||{}).title||'')+'»');
   }
-  removeOverlay('col-next'); var d = window._cnpDone; window._cnpDone = null; if(d) d();
+  var d = window._cnpDone; window._cnpDone = null; if(d) d();
+}
+
+function colTaskGroup(t){ return (t && t.colGroup && COL_GROUPS.some(function(g){ return g[0]===t.colGroup; })) ? t.colGroup : null; }
+// Selector común: elegir (o crear) un elemento de la colección. Lo usan «¿Qué avanzaste?», «agregar otro» y «¿Qué sigue?».
+var CH = null;
+function colChoose(o){
+  CH = Object.assign({q:'', newOpen:false, nt:'', exclude:[]}, o);
+  var g = COL_GROUPS.find(function(x){ return x[0]===CH.grp; }); CH.types = g ? g[2] : null; CH.ntype = CH.types ? CH.types[0] : 'libro';
+  removeOverlay('col-choose');
+  var ov = document.createElement('div'); ov.className='overlay'; ov.id='col-choose'; ov.style.zIndex = 665;
+  ov.addEventListener('click', function(e){ if(e.target===ov) colChClose(); });
+  document.body.appendChild(ov); colChDraw();
+}
+function colChCands(){
+  var q = (CH.q||'').trim().toLowerCase();
+  return colLive().filter(function(x){
+    return (!CH.types || CH.types.indexOf(x.type)>=0) && x.status!=='listo' && CH.exclude.indexOf(x.id)<0 && (!q || (x.title+' '+(x.author||'')).toLowerCase().indexOf(q)>=0);
+  }).sort(function(a,b){ var r = function(x){ return x.status==='curso'?0:1; }; return r(a)-r(b); });
+}
+function colChDraw(){
+  var ov = document.getElementById('col-choose'); if(!ov||!CH) return;
+  if(ov.querySelector('input:focus')) { var li = document.getElementById('col-ch-list'); if(li){ li.innerHTML = colChListHTML(); return; } }
+  var chip = function(on,t,fn){ return '<button type="button" onclick="'+fn+'" style="padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;font-family:Inter,sans-serif;border:1.5px solid '+(on?'var(--accent)':'var(--line)')+';background:'+(on?'var(--accent-bg)':'transparent')+';color:'+(on?'var(--accent-text)':'var(--ink-soft)')+';">'+t+'</button>'; };
+  var all = CH.types ? colLive().filter(function(x){ return CH.types.indexOf(x.type)>=0 && x.status!=='listo' && CH.exclude.indexOf(x.id)<0; }).length : 0;
+  var nw = CH.newOpen
+    ? '<div style="background:var(--bg);border-radius:8px;padding:12px;margin:10px 0 4px;">'+(CH.types&&CH.types.length>1?'<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">'+CH.types.map(function(tp){ var ty = COL_TYPES.find(function(c){return c[0]===tp;}); return chip(CH.ntype===tp, ty?ty[2]:tp, 'CH.ntype=\''+tp+'\';colChDraw()'); }).join('')+'</div>':'')+
+      '<input id="col-ch-nt" class="finp" placeholder="Título" maxlength="90" value="'+esc(CH.nt)+'" oninput="CH.nt=this.value" style="margin:0 0 10px;"/>'+
+      '<button class="sbtn" style="width:100%;" onclick="colChCreate()">Crear y elegir</button></div>'
+    : '<button type="button" onclick="CH.newOpen=true;colChDraw();setTimeout(function(){var i=document.getElementById(\'col-ch-nt\');if(i)i.focus();},60)" style="width:100%;margin-top:10px;padding:11px;border:1.5px dashed var(--line);background:transparent;color:var(--accent-text);border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">+ Agregar uno nuevo</button>';
+  brPutSheet(ov, '<div class="sheet" style="max-height:82vh;overflow-y:auto;"><div class="serif" style="font-weight:700;font-size:18px;">'+esc(CH.title||'Elige uno')+'</div>'+
+    (CH.sub?'<div style="font-size:13px;color:var(--muted);margin:3px 0 10px;line-height:1.5;">'+esc(CH.sub)+'</div>':'<div style="height:8px;"></div>')+
+    (all>6?'<input class="finp" placeholder="Buscar…" value="'+esc(CH.q)+'" oninput="CH.q=this.value;colChDraw()" style="margin:0 0 6px;"/>':'')+
+    '<div id="col-ch-list">'+colChListHTML()+'</div>'+nw+
+    '<button type="button" onclick="colChSkip()" style="display:block;width:100%;margin-top:10px;padding:11px;background:none;border:none;color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">'+esc(CH.skipLabel||'Omitir')+'</button></div>');
+}
+function colChListHTML(){
+  var list = colChCands();
+  if(!list.length) return '<div style="font-size:13px;color:var(--muted);padding:10px 2px;line-height:1.5;">'+((CH.q||'').trim()?'Nada coincide.':'No hay otros elementos pendientes.')+'</div>';
+  return list.map(function(x){
+    var c = COL_COLORS[x.type]||'#7d8a96', st = colStatusName(x);
+    return '<button type="button" onclick="colChPick(\''+x.id+'\')" style="display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:10px 12px;margin-bottom:6px;border-radius:8px;cursor:pointer;font-family:Inter,sans-serif;border:1.5px solid var(--line);background:var(--paper);">'+
+      '<span style="width:30px;height:30px;border-radius:8px;background:'+c+'22;color:'+c+';display:flex;align-items:center;justify-content:center;flex-shrink:0;">'+ico('book',16,1.7)+'</span>'+
+      '<span style="flex:1;min-width:0;"><span style="display:block;font-size:14px;font-weight:700;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(x.title)+'</span><span style="display:block;font-size:12px;color:var(--muted);">'+esc(st)+(x.author?' · '+esc(x.author):'')+'</span></span></button>';
+  }).join('');
+}
+function colChPick(id){ var f = CH && CH.onPick; removeOverlay('col-choose'); CH = null; if(f) f(id); }
+function colChSkip(){ var f = CH && CH.onSkip; removeOverlay('col-choose'); CH = null; if(f) f(); else { var d = null; } }
+function colChClose(){ var f = CH && CH.onDismiss; removeOverlay('col-choose'); CH = null; if(f) f(); }
+function colChCreate(){
+  var t = (CH.nt||'').trim(); if(!t){ var i = document.getElementById('col-ch-nt'); if(i){ i.style.borderBottomColor='var(--bad)'; i.focus(); } return; }
+  var it = {id:uid(), type:CH.ntype, title:t.slice(0,90), author:'', status:'curso', pages:'', pagesRead:'', rating:0, quotes:[], start:todayStr(), createdAt:Date.now(), updatedAt:Date.now()};
+  if(!S.collection) S.collection = []; S.collection.push(it); saveState();
+  toast('✓ «'+it.title+'» agregado'); colChPick(it.id);
+}
+function colSheetChange(){
+  if(!CS) return; var tid = CS.taskId, pre = CS.pre, saved = CS.saved||[], cur = colItem(CS.id);
+  var t = S.tasks.find(function(x){ return x.id===tid; });
+  var g = cur ? COL_GROUPS.find(function(q){ return q[2].indexOf(cur.type)>=0; }) : null;
+  colChoose({taskId:tid, grp:g?g[0]:(t&&t.colGroup)||null, exclude:saved, title:'Cambiar elemento', sub:'', skipLabel:'Cancelar',
+    onPick:function(id){ colSheetOpenFor(tid, id, pre, [], 1, saved); }});
+}
+function colChooseMore(taskId, it, saved, pre){
+  var g = COL_GROUPS.find(function(q){ return q[2].indexOf(it.type)>=0; });
+  colChoose({taskId:taskId, grp:g?g[0]:null, exclude:saved, title:'¿Qué más avanzaste?',
+    sub:'Ya guardaste: '+saved.map(function(i){ return (colItem(i)||{}).title||''; }).filter(Boolean).join(', ')+'.', skipLabel:'Listo',
+    onPick:function(id){ colSheetOpenFor(taskId, id, pre, [], 1, saved); },
+    onSkip:function(){
+      var t = S.tasks.find(function(x){ return x.id===taskId; }); if(!t) return;
+      var lk = (t.colIds && t.colIds.length) ? t.colIds : (t.colId ? [t.colId] : []);
+      var fin = saved.filter(function(i){ var x = colItem(i); return x && x.status==='listo' && lk.indexOf(i)>=0; })[0];
+      if(fin) setTimeout(function(){ colNextPick(taskId, fin); }, 300);
+    }});
 }
 var CI = null;
 function openColItem(id){
@@ -17866,9 +17957,15 @@ function clAlias(c){
 function clDispName(c){ return clPrivOn() ? clAlias(c) : (c.name||''); }
 function clFirst(c){ return String(c.name||'').trim().split(/\s+/)[0]||''; }
 function colTaskIdText(t){
+  var a = colTaskIdText0(t), r = projRefInfo(t), b = '';
+  if(r && t.projRef.show!==false){ b = String(r.label||''); if(b.length>30) b = b.slice(0,29)+'…'; }
+  return a && b ? a+' · '+b : (a||b);
+}
+function colTaskIdText0(t){
   try{
     if(!t || t.idShow===false || featureLocked('coleccion')) return '';
     var ids = (t.colIds && t.colIds.length) ? t.colIds : (t.colId ? [t.colId] : []);
+    if(!ids.length && colTaskGroup(t)){ var _gg = COL_GROUPS.find(function(g){ return g[0]===t.colGroup; }); return _gg ? _gg[1] : ''; }
     var its = ids.map(colItem).filter(function(x){ return x && x.status!=='listo'; });
     if(!its.length) return '';
     if(its.length===1){ var ti = String(its[0].title||''); return ti.length>34 ? ti.slice(0,33)+'…' : ti; }
@@ -21977,6 +22074,113 @@ function gnDraw(){
 }
 function gnMute(pid){ var p=(S.projects||[]).find(function(x){return x.id===pid;}); if(!p) return; p.ganttNudge=false; saveState(); render(); gnDraw(); toast('Sin avisos de este proyecto. Puedes reactivarlos en el menú ⋯ del proyecto.'); }
 
+
+// ── Tarea ↔ proyecto o sección ───────────────────────────────────────────────
+// t.projRef = {pid, sid|null, ask, show}. Al completar la tarea se abre «¿En qué avanzaste?» con los puntos del Gantt.
+function projRefInfo(t){
+  if(!t || !t.projRef) return null;
+  var p = (S.projects||[]).find(function(x){ return x.id===t.projRef.pid; }); if(!p) return null;
+  var sc = t.projRef.sid ? (p.sections||[]).find(function(x){ return x.id===t.projRef.sid; }) : null;
+  if(t.projRef.sid && !sc) return null;
+  return {p:p, s:sc, label:sc ? sc.name : p.name};
+}
+function projChoices(){ return (S.projects||[]).filter(function(p){ return p.type!=='clients' && p.type!=='table' && (p.sections||[]).length; }); }
+function mProjSectionHTML(){
+  var t = M.task, projs = projChoices(), ref = t.projRef, info = projRefInfo(t);
+  var btn = function(on, txt, fn, flex){ return '<button type="button" onclick="'+fn+'" style="'+(flex?'flex:1;':'')+'padding:9px 12px;border-radius:8px;font-size:13px;font-weight:'+(on?700:600)+';cursor:pointer;font-family:Inter,sans-serif;border:1.5px solid '+(on?'var(--accent)':'var(--line)')+';background:'+(on?'var(--accent-bg)':'transparent')+';color:'+(on?'var(--accent-text)':'var(--ink-soft)')+';text-align:left;">'+txt+'</button>'; };
+  var tg = function(on, label, fn){ return '<div style="display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:8px;padding:9px 12px;margin-bottom:6px;"><div style="flex:1;font-size:13px;font-weight:600;color:var(--ink);">'+label+'</div><button type="button" class="tog" onclick="'+fn+'" style="background:'+(on?'var(--accent)':'var(--muted-soft)')+';"><span class="tok" style="left:'+(on?22:2)+'px;"></span></button></div>'; };
+  var h = mSecLabel('Proyecto');
+  if(!projs.length) return '<div id="m-proj-sec">'+h+'<div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:12px;">Cuando tengas un proyecto con secciones podrás conectar esta tarea con él.</div></div>';
+  if(!info && !M.projOpen) return '<div id="m-proj-sec">'+h+'<button type="button" onclick="M.projOpen=true;mProjRedraw()" style="width:100%;margin-bottom:12px;padding:12px;border:1.5px dashed var(--line);border-radius:8px;background:none;color:var(--accent-text);font-size:13px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">+ Conectar con un proyecto</button></div>';
+  h += '<div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:8px;">Al completar la tarea eliges en qué puntos del proyecto avanzaste y cuánto.</div>';
+  h += '<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;">'+projs.map(function(p){ return btn(!!ref && ref.pid===p.id, esc(p.name), 'mProjPick(\''+p.id+'\')'); }).join('')+'</div>';
+  if(info){
+    var secMode = !!ref.sid;
+    h += '<div style="display:flex;gap:6px;margin-bottom:8px;">'+btn(!secMode,'Todo el proyecto','mProjMode(false)',true)+btn(secMode,'Una sección','mProjMode(true)',true)+'</div>';
+    if(secMode) h += '<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;">'+(info.p.sections||[]).map(function(sc){ return btn(ref.sid===sc.id, esc(sc.name), 'mProjSec(\''+sc.id+'\')'); }).join('')+'</div>';
+    h += tg(ref.ask!==false,'Preguntarme al completar la tarea','mProjToggle(\'ask\')')+tg(ref.show!==false,'Mostrar en el nombre de la tarea','mProjToggle(\'show\')');
+    h += '<button type="button" onclick="mProjClear()" style="background:none;border:none;color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;padding:8px 2px;font-family:Inter,sans-serif;">Quitar vínculo</button>';
+  }
+  return '<div id="m-proj-sec">'+h+'<div style="height:8px;"></div></div>';
+}
+function mProjRedraw(){ var b=document.getElementById('m-proj-sec'); if(b){ var p=b.parentNode, tmp=document.createElement('div'); tmp.innerHTML=mProjSectionHTML(); if(tmp.firstChild) p.replaceChild(tmp.firstChild,b); } try{ mMoreGridRefresh(); }catch(e){} }
+function mProjPick(pid){ var r = M.task.projRef; M.task.projRef = {pid:pid, sid:(r && r.pid===pid) ? r.sid : null, ask:r?r.ask:true, show:r?r.show:true}; mProjRedraw(); }
+function mProjMode(sec){ var r = M.task.projRef; if(!r) return; if(!sec){ r.sid = null; } else { var p = (S.projects||[]).find(function(x){ return x.id===r.pid; }); r.sid = r.sid || (p && p.sections[0] && p.sections[0].id) || null; } mProjRedraw(); }
+function mProjSec(sid){ if(M.task.projRef){ M.task.projRef.sid = sid; mProjRedraw(); } }
+function mProjToggle(k){ var r = M.task.projRef; if(!r) return; r[k] = !(r[k]!==false); mProjRedraw(); }
+function mProjClear(){ delete M.task.projRef; M.projOpen = false; mProjRedraw(); }
+
+// Ventana «¿En qué avanzaste?»
+var PA = null;
+function paRows(){
+  var info = projRefInfo(S.tasks.find(function(x){ return x.id===PA.tid; })); if(!info) return null;
+  var w = gnWeek(), out = [];
+  (info.p.sections||[]).forEach(function(sc,si){
+    if(info.s && sc.id!==info.s.id) return;
+    flattenForConexiones(sc.tasks||[], (si+1)+'.').forEach(function(it){
+      var n = it.t; if(n.children && n.children.length) return;
+      if((n.pct||0)>=100) return;
+      if(n.linkedTaskId && S.tasks.some(function(x){ return x.id===n.linkedTaskId; })) return;
+      var end = n.end || n.start, wk = !!n.start && n.start<=w.to && end>=w.from;
+      out.push({node:n, num:it.num, sec:sc.name, wk:wk});
+    });
+  });
+  return {info:info, rows:out};
+}
+function paOpen(taskId){
+  var t = S.tasks.find(function(x){ return x.id===taskId; }); if(!t || !projRefInfo(t)) return;
+  PA = {tid:taskId, sel:{}, all:false};
+  var d = paRows(); if(!d.rows.length){ toast('Todos los puntos de «'+d.info.label+'» ya están completos'); return; }
+  if(!d.rows.some(function(r){ return r.wk; })) PA.all = true;
+  removeOverlay('pa-sheet');
+  var ov = document.createElement('div'); ov.className='overlay'; ov.id='pa-sheet';
+  ov.addEventListener('click', function(e){ if(e.target===ov) removeOverlay('pa-sheet'); });
+  ov.innerHTML = '<div class="sheet" id="pa-body"></div>';
+  document.body.appendChild(ov); paDraw();
+}
+function paDraw(){
+  var b = document.getElementById('pa-body'); if(!b || !PA) return;
+  var t = S.tasks.find(function(x){ return x.id===PA.tid; }), d = paRows(); if(!t || !d){ removeOverlay('pa-sheet'); return; }
+  var wk = d.rows.filter(function(r){ return r.wk; }), rest = d.rows.filter(function(r){ return !r.wk; });
+  var row = function(r){
+    var id = r.node.id, on = PA.sel[id]!=null, cur = r.node.pct||0;
+    var chips = '';
+    if(on){
+      var vals = [25,50,75].filter(function(v){ return v>cur; }).concat([100]);
+      chips = '<div style="display:flex;gap:6px;margin-top:9px;">'+vals.map(function(v){ var sel = PA.sel[id]===v; return '<button type="button" onclick="paSet(\''+id+'\','+v+',event)" style="flex:1;padding:8px 4px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;border:1.5px solid '+(sel?'var(--accent)':'var(--line)')+';background:'+(sel?'var(--accent)':'transparent')+';color:'+(sel?'#fff':'var(--ink-soft)')+';">'+(v===100?'Completo':v+'%')+'</button>'; }).join('')+'</div>';
+    }
+    var rng = r.node.start ? (r.node.end && r.node.end!==r.node.start ? formatDateShort(r.node.start)+' – '+formatDateShort(r.node.end) : formatDateShort(r.node.start)) : 'Sin fecha';
+    return '<div onclick="paToggle(\''+id+'\')" style="padding:11px 12px;border:1.5px solid '+(on?'var(--accent)':'var(--line)')+';background:'+(on?'var(--accent-bg)':'var(--paper)')+';border-radius:8px;margin-bottom:6px;cursor:pointer;">'+
+      '<div style="display:flex;align-items:flex-start;gap:10px;"><span style="flex-shrink:0;width:18px;height:18px;margin-top:1px;border-radius:4px;border:1.5px solid '+(on?'var(--accent)':'var(--muted-soft)')+';background:'+(on?'var(--accent)':'transparent')+';color:#fff;font-size:12px;line-height:15px;text-align:center;font-weight:800;">'+(on?'✓':'')+'</span>'+
+      '<div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:600;color:var(--ink);word-break:break-word;">'+esc(r.num+' '+r.node.name)+'</div>'+
+      '<div style="font-size:12px;color:var(--muted);margin-top:2px;">'+(d.info.s?'':esc(r.sec)+' · ')+rng+' · '+cur+'%</div></div></div>'+chips+'</div>';
+  };
+  var h = '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;"><div><div class="serif" style="font-weight:700;font-size:18px;">¿En qué avanzaste?</div>'+
+    '<div style="font-size:12px;color:var(--muted);margin-top:3px;line-height:1.5;">Con «'+esc(t.text)+'» en '+(d.info.s?'la sección «'+esc(d.info.s.name)+'» de ':'')+'«'+esc(d.info.p.name)+'». Marca los puntos que avanzaron e indica cuánto.</div></div>'+
+    '<button aria-label="Cerrar" onclick="removeOverlay(\'pa-sheet\')" style="background:none;border:none;font-size:24px;color:var(--muted);cursor:pointer;line-height:1;">×</button></div>';
+  if(wk.length) h += '<div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:14px 0 6px;">Previstos esta semana</div>'+wk.map(row).join('');
+  else h += '<div style="font-size:12px;color:var(--muted);margin:12px 0 4px;line-height:1.5;">No hay puntos previstos para esta semana. Estos son los que siguen pendientes.</div>';
+  if(rest.length){
+    if(PA.all) h += '<div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:14px 0 6px;">'+(wk.length?'Otros puntos pendientes':'Puntos pendientes')+'</div>'+rest.map(row).join('');
+    else h += '<button type="button" onclick="PA.all=true;paDraw()" style="background:none;border:none;color:var(--accent-text);font-size:13px;font-weight:700;cursor:pointer;padding:10px 2px;font-family:Inter,sans-serif;">Ver otros puntos pendientes ('+rest.length+')</button>';
+  }
+  var n = Object.keys(PA.sel).length;
+  h += '<div style="display:flex;gap:8px;margin-top:16px;"><button class="cbtn" style="flex:1;" onclick="removeOverlay(\'pa-sheet\')">Omitir</button><button class="sbtn" style="flex:1;'+(n?'':'opacity:.45;')+'" onclick="paSave()">'+(n?'Guardar avance ('+n+')':'Guardar avance')+'</button></div>';
+  var sc = b.scrollTop; b.innerHTML = h; b.scrollTop = sc;
+}
+function paToggle(id){ if(PA.sel[id]!=null) delete PA.sel[id]; else PA.sel[id] = 100; paDraw(); }
+function paSet(id,v,ev){ if(ev) ev.stopPropagation(); PA.sel[id] = v; paDraw(); }
+function paSave(){
+  var ids = Object.keys(PA.sel); if(!ids.length){ toast('Marca al menos un punto, o toca Omitir'); return; }
+  var d = paRows(); if(!d) return;
+  var n = 0;
+  d.rows.forEach(function(r){ if(PA.sel[r.node.id]!=null){ r.node.pct = Math.max(r.node.pct||0, PA.sel[r.node.id]); n++; } });
+  saveState(); removeOverlay('pa-sheet');
+  try{ renderProjectContent(); }catch(e){}
+  try{ render(); }catch(e){}
+  toast('✓ Avance guardado en '+n+(n===1?' punto':' puntos'));
+}
+
 // ── Preparar el próximo período ──────────────────────────────────────────────
 // Un solo período hacia adelante (semana, mes, semestre o año). Se guarda aparte de S.tasks (S.planNext):
 //   {id, period, task}  → tarea nueva que se suma cuando el período parte
@@ -21993,11 +22197,15 @@ function prepInfo(p){
 function prepList(p, kind){ return (S.planNext||[]).filter(function(x){ return x && x.period===p && (kind==='drop' ? x.drop : x.task); }); }
 function prepCardHTML(sel){
   if(sel==='dia') return '';
-  var i = prepInfo(sel), a = prepList(sel,'add').length, d = prepList(sel,'drop').length;
-  var sub = (a||d) ? (a?a+(a===1?' tarea nueva':' tareas nuevas'):'')+(a&&d?' · ':'')+(d?d+(d===1?' no continúa':' no continúan'):'') : 'Deja lista '+i.t+' antes de que empiece';
-  return '<div class="card" onclick="openPrep(\''+sel+'\')" style="display:flex;align-items:center;gap:12px;cursor:pointer;margin-bottom:14px;padding:12px 14px;border-style:'+((a||d)?'solid':'dashed')+';">'+
+  var i = prepInfo(sel), a = prepList(sel,'add'), d = prepList(sel,'drop').length, w = a.filter(function(x){ return x.waiting; }).length, n = a.length;
+  var sub = (n||d) ? (n?n+(n===1?' tarea nueva':' tareas nuevas'):'')+(n&&d?' · ':'')+(d?d+(d===1?' no continúa':' no continúan'):'')+(w?' · '+w+' esperando cupo':'') : '';
+  if(sel!=='año'){
+    // semana, mes y semestre: acceso discreto, sin tarjeta
+    return '<div style="display:flex;justify-content:flex-end;margin:-4px 0 8px;"><button type="button" onclick="openPrep(\''+sel+'\')" style="background:none;border:none;color:var(--muted);font-size:12px;font-weight:700;cursor:pointer;padding:4px 2px;font-family:Inter,sans-serif;">Preparar '+esc(i.n)+(sub?' · '+esc(sub):'')+' ›</button></div>';
+  }
+  return '<div class="card" onclick="openPrep(\''+sel+'\')" style="display:flex;align-items:center;gap:12px;cursor:pointer;margin-bottom:14px;padding:12px 14px;border-style:'+((n||d)?'solid':'dashed')+';">'+
     '<span style="color:var(--accent-text);display:inline-flex;">'+periodIconSVG(sel,22,1.6)+'</span>'+
-    '<div style="flex:1;min-width:0;"><div style="font-weight:700;font-size:14px;color:var(--ink);">Preparar '+esc(i.n)+'</div><div style="font-size:12px;color:var(--muted);margin-top:1px;">'+esc(sub)+'</div></div>'+
+    '<div style="flex:1;min-width:0;"><div style="font-weight:700;font-size:14px;color:var(--ink);">Preparar '+esc(i.n)+'</div><div style="font-size:12px;color:var(--muted);margin-top:1px;">'+esc(sub||('Deja listo '+i.t+' antes de que empiece'))+'</div></div>'+
     '<span style="color:var(--muted);font-size:18px;">›</span></div>';
 }
 var PREP = null;
@@ -22016,10 +22224,11 @@ function prepDraw(){
   var h = '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px;"><div><div class="serif" style="font-weight:700;font-size:18px;">Preparar '+esc(i.n)+'</div>'+
     '<div style="font-size:12px;color:var(--muted);margin-top:3px;line-height:1.5;">Es un borrador: no aparece en Hoy ni cuenta para '+esc(i.cur)+'. Se activa solo cuando '+esc(i.t)+' empiece.</div></div>'+
     '<button aria-label="Cerrar" onclick="removeOverlay(\'prep-sheet\')" style="background:none;border:none;font-size:24px;color:var(--muted);cursor:pointer;line-height:1;">×</button></div>';
+  h += prepWaitHTML(p);
   h += sec('Nuevas'+(adds.length?' · '+adds.length:''));
   h += adds.length ? adds.map(function(x){ var t = x.task;
       return '<div style="display:flex;align-items:center;gap:8px;padding:11px 12px;border:1.5px solid var(--line);border-radius:8px;margin-bottom:6px;background:var(--paper);">'+
-        '<button type="button" onclick="prepEdit(\''+x.id+'\')" style="flex:1;min-width:0;text-align:left;background:none;border:none;padding:0;cursor:pointer;font-family:Inter,sans-serif;"><div style="font-size:14px;font-weight:600;color:var(--ink);word-break:break-word;">'+esc(t.text||'Sin título')+'</div>'+
+        '<button type="button" onclick="prepEdit(\''+x.id+'\')" style="flex:1;min-width:0;text-align:left;background:none;border:none;padding:0;cursor:pointer;font-family:Inter,sans-serif;"><div style="font-size:14px;font-weight:600;color:var(--ink);word-break:break-word;">'+esc(t.text||'Sin título')+(x.waiting?' <span style="font-size:11px;font-weight:700;color:var(--muted);">· espera cupo</span>':'')+'</div>'+
         ((t.qty||1)>1?'<div style="font-size:12px;color:var(--muted);margin-top:1px;">Meta: '+t.qty+'</div>':'')+'</button>'+
         '<button type="button" onclick="prepRemove(\''+x.id+'\')" style="background:none;border:none;color:var(--muted);font-size:12px;font-weight:700;cursor:pointer;padding:6px 4px;font-family:Inter,sans-serif;">Quitar</button></div>'; }).join('')
     : '<div style="font-size:12px;color:var(--muted);padding:2px 2px 6px;line-height:1.5;">Aún no hay tareas nuevas.</div>';
@@ -22033,7 +22242,17 @@ function prepDraw(){
   h += '<button type="button" onclick="removeOverlay(\'prep-sheet\')" style="width:100%;background:none;border:1.5px solid var(--line);border-radius:8px;padding:12px;font-size:14px;font-weight:700;color:var(--ink);cursor:pointer;font-family:Inter,sans-serif;margin-top:18px;">Listo</button>';
   var sc = b.scrollTop; b.innerHTML = h; b.scrollTop = sc;
 }
-function prepAdd(){ window._prepMode = true; openNew(PREP.p); }
+function prepRoom(p){
+  var lim = (currentTaskLimits()||{})[p] || 999;
+  var drops = prepList(p,'drop').map(function(x){ return x.drop; });
+  var cur = S.tasks.filter(function(t){ return t.period===p && drops.indexOf(t.id)<0; }).length;
+  return lim - cur - prepList(p,'add').length;
+}
+function prepAdd(){
+  // El borrador cuenta contra el cupo del plan: si no hay espacio, se ofrece suscripción o anuncio (un cupo por anuncio).
+  if(prepRoom(PREP.p) <= 0){ taskCapHit(null, function(){ prepAdd(); }); return; }
+  window._prepMode = true; openNew(PREP.p);
+}
 function prepEdit(id){ var x = (S.planNext||[]).find(function(y){ return y.id===id; }); if(!x) return; window._prepDraft = x.task; openEdit(x.task.id); }
 function prepSaveDraft(saved){
   if(!PREP) return;
@@ -22059,9 +22278,27 @@ function prepActivate(period){
   var drops = mine.filter(function(x){ return x.drop; }).map(function(x){ return x.drop; });
   var adds = mine.filter(function(x){ return x.task; });
   if(drops.length){ S.tasks = S.tasks.filter(function(t){ return !(t.period===period && drops.indexOf(t.id)>=0); }); drops.forEach(function(id){ try{ forgetTaskRewards(id); }catch(e){} }); }
-  adds.forEach(function(x){ S.tasks.push(Object.assign({}, x.task, {done:false, prog:0, period:period})); });
-  S.planNext = L.filter(function(x){ return !(x && x.period===period); });
-  setTimeout(function(){ toast('Se activó lo que preparaste: '+adds.length+(adds.length===1?' tarea nueva':' tareas nuevas')+(drops.length?' · '+drops.length+' quitada'+(drops.length===1?'':'s'):'')); }, 1600);
+  var lim = (currentTaskLimits()||{})[period] || 999;
+  var room = Math.max(0, lim - S.tasks.filter(function(t){ return t.period===period; }).length);
+  var now = adds.slice(0, room), wait = adds.slice(room);
+  now.forEach(function(x){ S.tasks.push(Object.assign({}, x.task, {done:false, prog:0, period:period})); });
+  S.planNext = L.filter(function(x){ return !(x && x.period===period && (x.drop || now.indexOf(x)>=0)); });
+  wait.forEach(function(x){ x.waiting = true; });
+  setTimeout(function(){ toast('Se activó lo que preparaste: '+now.length+(now.length===1?' tarea nueva':' tareas nuevas')+(drops.length?' · '+drops.length+' quitada'+(drops.length===1?'':'s'):'')+(wait.length?'. '+wait.length+' esperan cupo (Plan → Preparar)':'')); }, 1600);
+}
+// Activa lo que quedó esperando cupo, mientras haya espacio (cada anuncio suma un cupo).
+function prepFlush(period){
+  var wait = prepList(period,'add').filter(function(x){ return x.waiting; });
+  var lim = (currentTaskLimits()||{})[period] || 999, room = Math.max(0, lim - S.tasks.filter(function(t){ return t.period===period; }).length), k = 0;
+  wait.slice(0, room).forEach(function(x){ S.tasks.push(Object.assign({}, x.task, {done:false, prog:0, period:period})); S.planNext = S.planNext.filter(function(y){ return y!==x; }); k++; });
+  saveState(); render(); if(document.getElementById('prep-sheet')) prepDraw();
+  if(k) toast('✓ '+k+(k===1?' tarea activada':' tareas activadas'));
+}
+function prepWaitHTML(p){
+  var w = prepList(p,'add').filter(function(x){ return x.waiting; }).length; if(!w) return '';
+  return '<div style="border:1.5px solid var(--accent);background:var(--accent-bg);border-radius:8px;padding:12px;margin:12px 0 0;"><div style="font-size:13px;font-weight:700;color:var(--accent-text);">'+w+(w===1?' tarea preparada espera cupo':' tareas preparadas esperan cupo')+'</div>'+
+    '<div style="font-size:12px;color:var(--ink-soft);margin:3px 0 9px;line-height:1.5;">Tu plan alcanzó el máximo de tareas de este periodo. Puedes liberar cupo, suscribirte o ver un anuncio por cada tarea extra.</div>'+
+    '<button type="button" onclick="taskCapHit(null,function(){prepFlush(\''+p+'\');})" style="background:var(--accent);color:#fff;border:none;border-radius:8px;padding:9px 14px;font-size:13px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">Habilitar cupo</button></div>';
 }
 function planParkedHTML(sel){
   var pk = (S.planParked||[]).filter(function(x){ return x && x.task && x.period===sel; }); if(!pk.length) return '';
@@ -24837,10 +25074,14 @@ function renderTimerHome(){
   if(_tab==='respiracion' || _tab==='estudio') return pre+enfTechHTML(_tab)+post+'</div>';
   // Orden + secciones por tipo
   var sortV = 'manual';
-  if(_tab==='entrenar' && S._timerLibOpen) tilesHTML += '<div class="card" style="margin-top:10px;padding:6px 12px 12px;">'+timerLibSectionsHTML()+'</div>';
+  if(_tab==='entrenar'){
+    var _lo = !!S._timerLibOpen, _nS = setLibList().length, _nE = exLibList().length;
+    tilesHTML += '<button type="button" onclick="toggleTimerLib()" aria-expanded="'+_lo+'" style="display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin-top:12px;padding:12px 14px;border:1.5px solid '+(_lo?'var(--accent)':'var(--line)')+';background:'+(_lo?'var(--accent-bg)':'var(--paper)')+';border-radius:8px;cursor:pointer;font-family:Inter,sans-serif;"><span style="flex:1;min-width:0;"><span style="display:block;font-size:14px;font-weight:700;color:var(--ink);">Mis ejercicios y bloques</span><span style="display:block;font-size:12px;color:var(--muted);margin-top:2px;">'+_nE+(_nE===1?' ejercicio guardado':' ejercicios guardados')+' · '+_nS+(_nS===1?' bloque':' bloques')+'. Son las piezas para armar tus rutinas.</span></span><span style="color:var(--muted);font-size:18px;transform:rotate('+(_lo?'90':'0')+'deg);transition:transform .15s;">›</span></button>';
+    if(_lo) tilesHTML += '<div class="card" style="margin-top:8px;padding:6px 12px 12px;">'+timerLibSectionsHTML()+'</div>';
+  }
   var _L = enfLayoutCur(), _newFn = (_tab==='respiracion'?'openBreathEditor(null)':(_tab==='estudio'?'openStudyEditor(null)':'openTimerTplEditorGen(null)'));
   html += '<div id="enf-rutinas" style="display:flex;align-items:center;margin-top:'+(_L==='b'?'16':'22')+'px;scroll-margin-top:12px;"><span class="serif" style="flex:1;font-weight:700;font-size:'+(_L==='b'?'15':'18')+'px;">'+(_tab==='respiracion'?'Mis respiraciones':(_L==='b'?'Rutinas':'Mis rutinas'))+'</span>'+
-    (_tab==='entrenar' ? '<button onclick="toggleTimerLib()" style="background:'+(S._timerLibOpen?'var(--accent-bg)':'none')+';border:1.5px solid '+(S._timerLibOpen?'var(--accent)':'var(--line)')+';color:'+(S._timerLibOpen?'var(--accent-text)':'var(--ink-soft)')+';border-radius:6px;font-size:12px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;padding:6px 10px;margin-right:6px;">Biblioteca</button>' : '')+
+
     (_L==='c' ? '' : '<button onclick="'+_newFn+'" style="background:var(--accent);border:none;color:#fff;border-radius:6px;font-size:12px;font-weight:800;cursor:pointer;font-family:Inter,sans-serif;padding:7px 12px;">+ Nueva</button>')+
     '<button onclick="enfMoreMenu()" aria-label="Más opciones" style="background:none;border:none;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;padding:2px 6px;">⋯</button></div>';
   list = list.filter(function(tp){ return (tp.kind==='breath' ? 'breath' : ((tp.kind==='estudio'||tp.id==='seed-estudio') ? 'estudio' : 'ejercicio'))===_kind; });
@@ -24911,9 +25152,9 @@ function renderTimerHome(){
   if(!list.length) html += '<div class="card" style="text-align:center;padding:24px 18px;margin-top:12px;"><div class="st-sub" style="margin-bottom:12px;">Aún no tienes rutinas aquí. Crea la primera: tú eliges qué contiene.</div><button class="sbtn" style="width:100%;padding:13px;" onclick="'+(_tab==='respiracion'?'openBreathEditor(null)':(_tab==='estudio'?'openStudyEditor(null)':'openTimerTplEditorGen(null)'))+'">Crear mi primera rutina</button></div>';
   if(_tab==='estudio') return pre+enfStudyHTML()+post+'</div>';
   if(_tab==='respiracion') return pre+html+enfBreathHTML()+post+'</div>';
-  var _b2 = (_L==='b' ? '<div style="display:flex;gap:8px;margin-top:14px;"><button onclick="toggleTimerLib()" style="flex:1;background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:11px;font-size:13px;font-weight:700;color:var(--ink);cursor:pointer;font-family:Inter,sans-serif;">Biblioteca</button><button onclick="openQuickCountdown()" style="flex:1;background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:11px;font-size:13px;font-weight:700;color:var(--ink);cursor:pointer;font-family:Inter,sans-serif;">Cuenta atrás</button></div>' : '');
+  var _b2 = (_L==='b' ? '<div style="display:flex;gap:8px;margin-top:14px;"><button onclick="openQuickCountdown()" style="flex:1;background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:11px;font-size:13px;font-weight:700;color:var(--ink);cursor:pointer;font-family:Inter,sans-serif;">Cuenta atrás</button></div>' : '');
   var _fab = (_L==='c' ? '<button onclick="'+_newFn+'" aria-label="Nueva" style="position:fixed;right:18px;bottom:84px;width:52px;height:52px;border-radius:50%;background:var(--accent);color:#fff;border:none;font-size:28px;line-height:1;cursor:pointer;box-shadow:0 6px 16px rgba(0,0,0,.25);z-index:30;">＋</button>' : '');
-  return pre+html+_b2+tilesHTML+post+_fab+'</div>';
+  return pre+tilesHTML+html+_b2+post+_fab+'</div>';
 }
 var QC_MIN = 25, QC_PACK = 'study', QC_AMB = '';
 function openQuickCountdown(){
@@ -25014,7 +25255,7 @@ function tplClean(v, depth){
   if(typeof v==='number') return isFinite(v) ? v : undefined;
   if(typeof v==='boolean') return v;
   if(Array.isArray(v)) return v.slice(0,80).map(function(x){ return tplClean(x,depth+1); }).filter(function(x){ return x!==undefined; });
-  if(v && typeof v==='object'){ var o = {}; Object.keys(v).slice(0,60).forEach(function(k){ if(/^(id|tplId|setId|animId|gid|updatedAt|del|skills|zones|exSkills|regId|metricId|colId|colIds|colAsk|colPerItem)$/.test(k) || /Ids?$/.test(k)) return; if(!/^[A-Za-z0-9_]{1,24}$/.test(k)) return; var x = tplClean(v[k],depth+1); if(x!==undefined) o[k] = x; }); return o; }
+  if(v && typeof v==='object'){ var o = {}; Object.keys(v).slice(0,60).forEach(function(k){ if(/^(id|tplId|setId|animId|gid|updatedAt|del|skills|zones|exSkills|regId|metricId|colId|colIds|colAsk|colPerItem|colGroup|projRef)$/.test(k) || /Ids?$/.test(k)) return; if(!/^[A-Za-z0-9_]{1,24}$/.test(k)) return; var x = tplClean(v[k],depth+1); if(x!==undefined) o[k] = x; }); return o; }
   return undefined;
 }
 function tplExport(id){
@@ -27444,7 +27685,9 @@ function finishUpdate(updated, justCompleted, delta){
     } else if((updated.skills||[]).length && !preDone(updated,'sk')){
       var _stid = updated.id; setTimeout(function(){ openTaskGains(_stid); }, 500);
     }
-    if(colTargetFor(updated,null) && !preDone(updated,'col')){ var _ctid = updated.id; setTimeout(function(){ colMaybeSheet(_ctid); }, 900); }
+    var _colAsk = (colTargetFor(updated,null) || colTaskGroup(updated)) && !preDone(updated,'col');
+    if(_colAsk){ var _ctid = updated.id; setTimeout(function(){ colMaybeSheet(_ctid); }, 900); }
+    if(projRefInfo(updated) && updated.projRef.ask!==false){ var _ptid = updated.id; setTimeout(function(){ paOpen(_ptid); }, _colAsk ? 1600 : 900); }
   }
   if(justCompleted) checkStreakNow();
   S._softDone = false;
@@ -28761,6 +29004,7 @@ function mSubMoreHTML(){
     app: '<div class="frow"><div style="flex:1;font-size:13px;font-weight:600;color:var(--ink);display:flex;align-items:center;">Abrir una app o enlace</div><span id="m-app-wrap">'+taskAppBtnHTML()+'</span></div>',
     fin: mRegistrySectionHTML(),
     col: mColSectionHTML(),
+    proj: mProjSectionHTML(),
     sk: mSkillsSectionHTML(),
     train: mTrainSectionHTML()
   };
@@ -28772,6 +29016,7 @@ function mSubMoreHTML(){
   if(panels.fin) tiles.push(['fin','Finanzas', regs.length?('Registro: '+regs.map(function(r){return r.name;}).join(', ')):'Ninguno', regs.length>0]);
   if(panels.sk) tiles.push(['sk','Habilidades', skN?(skN+(skN===1?' habilidad':' habilidades')):'Ninguna', skN>0]);
   if(panels.col) tiles.push(['col','Colección', colOn?'Vinculada':'Ninguna', colOn]);
+  if(panels.proj){ var _pr = projRefInfo(t); tiles.push(['proj','Proyecto', _pr?_pr.label:'Ninguno', !!_pr]); }
   var cur = M._moreTab;
   var grid = '<div id="m-more-grid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">'+tiles.map(function(x){
     var on = x[3], sel = cur===x[0];
@@ -28989,7 +29234,7 @@ function preMark(t, what){
   if(!t) return; if(!(t.preReg && t.preReg.k===preKey(t))) t.preReg = {k:preKey(t)}; t.preReg[what] = 1; t.updatedAt = Date.now();
   saveState(); try{ preRefresh(); }catch(e){} try{ render(); }catch(e){}
 }
-function preColOn(t){ return !!(t && colTargetFor(t,null) && colItem(colTargetFor(t,null)) && !featureLocked('coleccion')); }
+function preColOn(t){ return !!(t && !featureLocked('coleccion') && ((colTargetFor(t,null) && colItem(colTargetFor(t,null))) || colTaskGroup(t))); }
 function preSkOn(t){ return !!(t && (t.skills||[]).some(function(id){ return !!skFindAny(id); })); }
 function preItems(t){
   var out = []; if(!t) return out;
@@ -29343,7 +29588,7 @@ function showTaskModal(){
         '</div>'+
       '</div>'+
       '</div>'
-    ))+(isDay?'':'<div class="fsec" style="margin-top:12px;">'+mTrainSectionHTML()+'</div>'+mRegistrySectionHTML()+mColSectionHTML())+
+    ))+(isDay?'':'<div class="fsec" style="margin-top:12px;">'+mTrainSectionHTML()+'</div>'+mRegistrySectionHTML()+mColSectionHTML()+mProjSectionHTML())+
     '<div style="height:18px;"></div></div>'+
     '<div class="stk-bar" style="position:sticky;bottom:0;z-index:20;background:var(--paper);display:flex;gap:8px;padding:12px 0 calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line-soft);">'+
       '<button class="sbtn" onclick="mSave()">'+(M.isNew?'Crear':'Guardar')+'</button>'+
@@ -38553,7 +38798,7 @@ proCapturePendingFromURL();
 // Aquí se compara APP_VERSION con version.json (siempre pedido sin caché).
 // Los datos viven en localStorage/Firebase, que NO se tocan al recargar.
 // IMPORTANTE: al publicar una versión nueva, cambiar el número aquí Y en version.json.
-var APP_VERSION = '2026.11.26.265';
+var APP_VERSION = '2026.11.26.269';
 function checkForUpdate(){
   fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
     .then(function(r){ return r.json(); })
@@ -38686,7 +38931,10 @@ setTimeout(function(){
     if(!over){ if(pinned) unpin(row); return; }
     if(pinned) return;
     row.setAttribute('data-pinned','1'); row.__ps = row.getAttribute('style')||'';
-    row.style.cssText = row.__ps+';position:sticky;bottom:-1px;z-index:5;background:var(--paper);margin-top:14px;padding-top:12px;padding-bottom:12px;border-top:1px solid var(--line-soft);box-shadow:0 -10px 14px -12px rgba(0,0,0,.18);';
+    // La hoja tiene relleno inferior/lateral: el «sticky» se mide dentro de ese relleno, así que se compensa
+    // para que la barra quede pegada al borde real y no deje ver contenido por debajo.
+    var cs = getComputedStyle(sheet), pb = parseFloat(cs.paddingBottom)||0, pl = parseFloat(cs.paddingLeft)||0, pr = parseFloat(cs.paddingRight)||0;
+    row.style.cssText = row.__ps+';position:sticky;bottom:'+(-pb)+'px;z-index:5;background:var(--paper);margin:14px '+(-pr)+'px '+(-pb)+'px '+(-pl)+'px;padding:12px '+pr+'px '+(12+pb)+'px '+pl+'px;border-top:1px solid var(--line-soft);box-shadow:0 -10px 14px -12px rgba(0,0,0,.18);';
   }
   function unpin(row){ row.removeAttribute('data-pinned'); row.setAttribute('style', row.__ps||''); }
   function scan(){ tmr = null; document.querySelectorAll('.overlay .sheet').forEach(pin); }
