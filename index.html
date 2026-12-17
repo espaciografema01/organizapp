@@ -3513,13 +3513,15 @@ function flushXP(){
 var SOON_FEATURES = {hexagon:'Habilidades en gráfico', retos:'Retos', planmes:'Planificación mensual', anim:'Animaciones de ejercicios', habilidades:'Habilidades', cuerpo:'Cuerpo', rutnivel:'Nivel de las rutinas', tabcol:'Colores de pestañas', rutconex:'Conexión de rutinas con zonas y habilidades', regmarcas:'Marcas', regconst:'Constancia'};
 // Modo pruebas: manual (7 toques en "desarrollado por") o automático para la
 // cuenta de desarrollador (DEV_EMAILS). Es 100% local: NO depende de Firestore.
-function labOn(){ try{ if(typeof isDevUser==='function' && isDevUser()) return true; return localStorage.getItem('og6-lab')==='1'; }catch(e){ return false; } }
+function asUserOn(){ try{ return localStorage.getItem('og6-asuser')==='1'; }catch(e){ return false; } }
+function labOn(){ try{ if(asUserOn()) return false; if(typeof isDevUser==='function' && isDevUser()) return true; return localStorage.getItem('og6-lab')==='1'; }catch(e){ return false; } }
+function toggleAsUser(){ var on = !asUserOn(); try{ if(on) localStorage.setItem('og6-asuser','1'); else localStorage.removeItem('og6-asuser'); }catch(e){} toast(on?'Ahora ves la app como la ve un usuario normal':'Modo pruebas activado'); try{ render(); }catch(e){} }
 function featureLocked(id){ return !!SOON_FEATURES[id] && !labOn(); }
 function soonBadge(){ return '<span style="font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:8px;padding:2px 6px;margin-left:6px;vertical-align:middle;">Próximamente</span>'; }
 var _labTaps = 0, _labT = 0;
 function labTap(){
   var n = Date.now(); if(n-_labT>2500) _labTaps = 0; _labT = n; _labTaps++;
-  if(_labTaps>=7){ _labTaps = 0; var on = !labOn(); try{ localStorage.setItem('og6-lab', on?'1':'0'); }catch(e){} toast(on?'Modo pruebas activado':'Modo pruebas desactivado'); render(); }
+  if(_labTaps>=7){ _labTaps = 0; if(typeof isDevUser==='function' && isDevUser()){ toggleAsUser(); return; } var on = !labOn(); try{ localStorage.setItem('og6-lab', on?'1':'0'); }catch(e){} toast(on?'Modo pruebas activado':'Modo pruebas desactivado'); render(); }
 }
 function maxLevelTrackSlots(){
   if(isPremium()) return 999; // plan completo: sin límite
@@ -5987,7 +5989,7 @@ function renderYoMain(){
       '<span style="font-family:Cormorant Garamond,serif;font-weight:700;font-size:14px;letter-spacing:-.02em;color:var(--ink-soft);">EG</span>'+
       '<span style="color:var(--accent-text);font-family:Cormorant Garamond,serif;font-weight:300;font-style:italic;font-size:18px;line-height:1;">]</span>'+
     '</div>'+
-    '<div onclick="labTap()" style="font-size:10px;color:var(--muted);letter-spacing:.15em;text-transform:uppercase;margin-bottom:3px;user-select:none;">desarrollado por</div>'+(labOn()?'<div style="font-size:10px;color:var(--accent-text);margin-bottom:4px;">Modo pruebas activo</div>':'')+
+    '<div onclick="labTap()" style="font-size:10px;color:var(--muted);letter-spacing:.15em;text-transform:uppercase;margin-bottom:3px;user-select:none;">desarrollado por</div>'+(labOn()?'<div style="font-size:10px;color:var(--accent-text);margin-bottom:4px;">Modo pruebas activo</div>':'')+(isDevUser()?'<button type="button" onclick="toggleAsUser()" style="background:none;border:1px solid var(--line);border-radius:6px;color:var(--ink-soft);font-size:11px;font-weight:700;padding:5px 10px;margin:2px 0 6px;cursor:pointer;font-family:Inter,sans-serif;">'+(asUserOn()?'Volver al modo pruebas':'Ver como usuario normal')+'</button>':'')+
     '<a href="https://psi.setmore.com/" target="_blank" style="font-size:11px;color:var(--accent-text);font-weight:600;text-decoration:none;letter-spacing:.05em;">Espacio [G]rafema</a>'+
   '</div>';
 
@@ -6815,7 +6817,8 @@ function renderYoFaqScreen(){
 var PRIVACY_URL = 'https://espaciografema01.github.io/organizapp/privacy-policy.html';
 // ── Yo → Datos y privacidad ──────────────────────────────────────────────
 function renderYoDatosScreen(){
-  var html = '<div class="card" style="margin-bottom:10px;">'+
+  var html = '<div class="card" style="margin-bottom:10px;"><div style="font-weight:700;font-size:14px;color:var(--ink);margin-bottom:4px;">Privacidad de nombres y montos</div><div style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.5;">Oculta alias y montos antes de entrar a Clientes o a Finanzas, con código opcional.</div><button type="button" class="cbtn" style="width:100%;" onclick="clPrivMenu()">Configurar privacidad</button></div>'+
+    '<div class="card" style="margin-bottom:10px;">'+
     '<div style="font-weight:700;font-size:14px;color:var(--ink);margin-bottom:4px;">Exportar / Importar</div>'+
     '<div style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.5;">Guarda todos tus datos en un archivo .json o restaura desde un backup anterior.</div>'+
     '<div style="display:flex;gap:8px;">'+
@@ -7425,7 +7428,7 @@ function fmtNum(n){
   var parts = s.split('.'); parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g,'.');
   return (neg?'-':'')+parts.join(',');
 }
-function fmtMoney(n, cur){ return (n<0?'−':'')+(cur||'$')+fmtNum(Math.abs(n)); }
+function fmtMoney(n, cur){ if(typeof clAmtHidden==='function' && clAmtHidden()) return (cur||'$')+'••••'; return (n<0?'−':'')+(cur||'$')+fmtNum(Math.abs(n)); }
 
 // ── Cupos: gratis = 3 registros de cualquier tipo (puedes repetir tipo con nombres distintos);
 //    suscripción = 5; nivel 10 = +1 ──
@@ -10200,7 +10203,7 @@ function regViewBodyHTML(reg){
         '<span class="serif" style="font-weight:700;font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(reg.name)+'</span>'+(_feeds.length?infoBtn('regxp'):'')+
       '</div>'+
       '<div style="display:flex;gap:4px;flex-shrink:0;">'+
-        '<button onclick="openRegEditor(\''+reg.id+'\')" title="Editar registro" aria-label="Editar registro" style="background:none;border:none;color:var(--muted);cursor:pointer;padding:6px;display:flex;">'+ico('gear',20,1.8)+'</button>'+
+        (reg.kind==='finance'?'<button onclick="clPrivMenu()" title="Privacidad" aria-label="Privacidad" style="background:none;border:none;color:'+(clAmtHidden()?'var(--accent-text)':'var(--muted)')+';cursor:pointer;padding:6px;display:flex;">'+ico('eye',20,1.8)+'</button>':'')+'<button onclick="openRegEditor(\''+reg.id+'\')" title="Editar registro" aria-label="Editar registro" style="background:none;border:none;color:var(--muted);cursor:pointer;padding:6px;display:flex;">'+ico('gear',20,1.8)+'</button>'+
         '<button onclick="openRegExport(\''+reg.id+'\')" title="Descargar CSV" aria-label="Descargar CSV" style="background:none;border:none;color:var(--muted);cursor:pointer;padding:6px;display:flex;">'+ico('download',20,1.8)+'</button>'+
         '<button aria-label="Cerrar" onclick="removeOverlay(\'reg-view\')" style="background:none;border:none;font-size:24px;color:var(--muted);cursor:pointer;line-height:1;">×</button>'+
       '</div>'+
@@ -16936,6 +16939,7 @@ function renderProjectsSection(){
       (p.sections||[]).forEach(function(s){ countLeafs(s.tasks||[]); });
       var pct = total ? Math.round(done/total*100) : 0;
       var secCount = (p.sections||[]).length;
+      var _plainIc = (p.type==='clients' || p.type==='table');
       if(SEL.active && SEL.type==='projects'){
         var checked = SEL.ids.indexOf(p.id)!==-1;
         html += '<div onclick="toggleSelect(\'projects\',\''+p.id+'\')" style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:'+(checked?'var(--accent-bg)':'var(--paper)')+';border:1px solid '+(checked?'var(--accent)':'var(--line)')+';border-radius:14px;cursor:pointer;margin-bottom:8px;border-left:4px solid '+p.color+';">'+
@@ -16950,7 +16954,8 @@ function renderProjectsSection(){
       html += '<div data-drag-item data-id="'+p.id+'" style="display:flex;align-items:center;gap:2px;margin-bottom:8px;background:var(--paper);">'+gripHTML()+
         '<div onclick="openProjectView(\''+p.id+'\')" ontouchstart="this.style.opacity=.7;selLpStart(\'projects\',\''+p.id+'\',event)" ontouchmove="selLpMove(event)" ontouchend="this.style.opacity=1;selLpEnd()" ontouchcancel="this.style.opacity=1;selLpEnd()" onmousedown="selLpStart(\'projects\',\''+p.id+'\',event)" onmouseup="selLpEnd()" onmouseleave="selLpEnd()" style="flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--paper);border:1px solid var(--line);border-radius:12px;cursor:pointer;border-left:4px solid '+p.color+';transition:opacity .12s;">'+
         // Anillo de progreso compacto (30px)
-        '<div style="flex-shrink:0;position:relative;width:36px;height:36px;">'+
+        (_plainIc ? '<div style="flex-shrink:0;width:36px;height:36px;border-radius:8px;background:'+p.color+'22;color:'+p.color+';display:flex;align-items:center;justify-content:center;">'+ico('list',18,1.8)+'</div>' : '')+
+        (_plainIc ? '' : '<div style="flex-shrink:0;position:relative;width:36px;height:36px;">'+
           '<svg viewBox="0 0 36 36" width="36" height="36">'+
             '<circle cx="18" cy="18" r="14" fill="none" stroke="var(--line)" stroke-width="3"/>'+
             '<circle cx="18" cy="18" r="14" fill="none" stroke="'+p.color+'" stroke-width="3"'+
@@ -16958,7 +16963,7 @@ function renderProjectsSection(){
               ' stroke-linecap="round" transform="rotate(-90 18 18)"/>'+
           '</svg>'+
           '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;color:'+p.color+';">'+pct+'%</div>'+
-        '</div>'+
+        '</div>')+
         // Nombre + meta info
         '<div style="flex:1;min-width:0;">'+
           '<div style="font-weight:700;font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(p.name)+'</div>'+
@@ -17327,7 +17332,7 @@ function renderProjectContent(){
       '<button onclick="openProjectMenu(\''+p.id+'\',event)" style="'+neutralIconBtn+'" title="Más opciones">'+ICON_KEBAB+'</button>'+
     '</div>'+
     // Progreso global
-    (isTb ? '<div style="padding:2px 2px 0;font-size:12px;color:var(--muted);">'+(p.rows||[]).length+' fila'+((p.rows||[]).length===1?'':'s')+' · '+(p.cols||[]).length+' columnas</div>' : isCl ? '<div style="display:flex;justify-content:space-between;align-items:baseline;padding:2px 2px 0;"><span style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Cobrado del mes</span><span style="font-size:13px;font-weight:800;color:'+p.color+';">'+(clT.total?Math.min(100,Math.round(clT.paid/clT.total*100)):0)+'%</span></div><div style="height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:5px;"><div style="height:100%;width:'+(clT.total?Math.min(100,Math.round(clT.paid/clT.total*100)):0)+'%;background:'+p.color+';border-radius:3px;"></div></div>' :
+    (isTb ? '<div style="padding:2px 2px 0;font-size:12px;color:var(--muted);">'+(p.rows||[]).length+' fila'+((p.rows||[]).length===1?'':'s')+' · '+(p.cols||[]).length+' columnas</div>' : isCl ? (!clT.total ? '' : '<div style="display:flex;justify-content:space-between;align-items:baseline;padding:2px 2px 0;"><span style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Cobrado del mes</span><span style="font-size:13px;font-weight:800;color:'+p.color+';">'+(clT.total?Math.min(100,Math.round(clT.paid/clT.total*100)):0)+'%</span></div><div style="height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-top:5px;"><div style="height:100%;width:'+(clT.total?Math.min(100,Math.round(clT.paid/clT.total*100)):0)+'%;background:'+p.color+';border-radius:3px;"></div></div>') :
     '<div style="padding:2px 2px 0;">'+
       '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px;">'+
         '<span style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">Progreso general</span>'+
@@ -17947,6 +17952,7 @@ var _clPrivCache=null;
 function clPrivGet(){ if(_clPrivCache) return _clPrivCache; try{ _clPrivCache=JSON.parse(localStorage.getItem('og6-priv')||'{}')||{}; }catch(e){ _clPrivCache={}; } return _clPrivCache; }
 function clPrivSet(o){ _clPrivCache=Object.assign(clPrivGet(),o); try{ localStorage.setItem('og6-priv',JSON.stringify(_clPrivCache)); }catch(e){} }
 function clPrivOn(){ return !!clPrivGet().on && !(S._privUntil && Date.now()<S._privUntil); }
+function clAmtHidden(){ return !!clPrivGet().amt && !(S._privUntil && Date.now()<S._privUntil); }
 function clPinHash(p){ var h=5381; p=String(p); for(var i=0;i<p.length;i++) h=((h<<5)+h+p.charCodeAt(i))|0; return String(h); }
 function clInitials(name){ var w=String(name||'').trim().split(/\s+/).filter(Boolean); if(!w.length) return '—'; return w.slice(0,3).map(function(x){return x.charAt(0).toUpperCase();}).join('.')+'.'; }
 function clAlias(c){
@@ -17994,7 +18000,7 @@ function clNextMonthBanner(p){
 }
 function clPrivEnd(){ if(S._privUntil){ S._privUntil=0; clPrivRefresh(); } }
 document.addEventListener('visibilitychange',function(){ if(document.hidden){ if(S._privUntil){ S._privUntil=0; try{ clSyncAll(true); }catch(e){} } S._unlockUntil=0; } });
-function clGateNeeded(){ var g=clPrivGet(); return !!(g.on && g.pin && g.lock && !(S._unlockUntil && Date.now()<S._unlockUntil)); }
+function clGateNeeded(){ var g=clPrivGet(); return !!((g.on||g.amt) && g.pin && g.lock && !(S._unlockUntil && Date.now()<S._unlockUntil)); }
 function clGate(fn){
   if(!clGateNeeded()){ fn(); return; }
   var old=document.getElementById('cl-pin'); if(old) old.remove();
@@ -18003,15 +18009,16 @@ function clGate(fn){
   window._clPinGo=function(){ S._unlockUntil=Date.now()+300000; fn(); }; document.body.appendChild(box); setTimeout(function(){ var i=document.getElementById('cl-pin-in'); if(i) i.focus(); },50);
 }
 function clPrivLockToggle(){ var g=clPrivGet(); if(!g.pin){ toast('Primero guarda un código'); return; } clPrivSet({lock:!g.lock}); S._unlockUntil=Date.now()+300000; clPrivDraw(); }
-function clPrivRefresh(){ try{ clSyncAll(true); }catch(e){} try{ render(); }catch(e){} try{ if(document.getElementById('project-view')) renderProjectContent(); }catch(e){} if(CLE && document.getElementById('cl-editor')){ clReadFields(); clEditorDraw(); } if(document.getElementById('cl-priv')) clPrivDraw(); }
+function clPrivRefresh(){ try{ clSyncAll(true); }catch(e){} try{ refreshRegViews(); }catch(e){} try{ render(); }catch(e){} try{ if(document.getElementById('project-view')) renderProjectContent(); }catch(e){} if(CLE && document.getElementById('cl-editor')){ clReadFields(); clEditorDraw(); } if(document.getElementById('cl-priv')) clPrivDraw(); }
+function clAmtToggle(){ var on=!clPrivGet().amt; clPrivSet({amt:on}); S._privUntil=0; clPrivRefresh(); toast(on?'Montos ocultos':'Montos visibles'); }
 function clPrivToggle(){ var on=!clPrivGet().on; clPrivSet({on:on}); S._privUntil=0; clPrivRefresh(); toast(on?'Modo privado activado: se ven alias':'Modo privado desactivado'); }
 function clPrivReveal(){
   var pin=clPrivGet().pin;
-  var go=function(){ S._privUntil=Date.now()+60000; clPrivRefresh(); toast('Nombres visibles por 1 minuto'); setTimeout(function(){ if(S._privUntil && Date.now()>=S._privUntil){ S._privUntil=0; clPrivRefresh(); } }, 60500); };
+  var go=function(){ S._privUntil=Date.now()+60000; clPrivRefresh(); toast('Datos visibles por 1 minuto'); setTimeout(function(){ if(S._privUntil && Date.now()>=S._privUntil){ S._privUntil=0; clPrivRefresh(); } }, 60500); };
   if(!pin){ go(); return; }
   var old=document.getElementById('cl-pin'); if(old) old.remove();
   var box=document.createElement('div'); box.className='conf-box'; box.id='cl-pin';
-  box.innerHTML='<div class="conf-inner"><div class="serif" style="font-weight:700;font-size:17px;color:var(--ink);margin-bottom:10px;">Código para ver los nombres</div><input id="cl-pin-in" class="finp" type="password" inputmode="numeric" maxlength="8" placeholder="Código" style="text-align:center;font-size:20px;letter-spacing:4px;"/><div id="cl-pin-err" style="font-size:12px;color:var(--bad);min-height:16px;margin:4px 0 8px;"></div><div style="display:flex;gap:8px;"><button class="cbtn" style="flex:1;" onclick="document.getElementById(\'cl-pin\').remove()">Cancelar</button><button class="sbtn" style="flex:1;" onclick="clPinCheck()">Ver</button></div></div>';
+  box.innerHTML='<div class="conf-inner"><div class="serif" style="font-weight:700;font-size:17px;color:var(--ink);margin-bottom:10px;">Código para ver los datos</div><input id="cl-pin-in" class="finp" type="password" inputmode="numeric" maxlength="8" placeholder="Código" style="text-align:center;font-size:20px;letter-spacing:4px;"/><div id="cl-pin-err" style="font-size:12px;color:var(--bad);min-height:16px;margin:4px 0 8px;"></div><div style="display:flex;gap:8px;"><button class="cbtn" style="flex:1;" onclick="document.getElementById(\'cl-pin\').remove()">Cancelar</button><button class="sbtn" style="flex:1;" onclick="clPinCheck()">Ver</button></div></div>';
   window._clPinGo=go; document.body.appendChild(box); setTimeout(function(){ var i=document.getElementById('cl-pin-in'); if(i) i.focus(); },50);
 }
 function clPinCheck(){ var v=(document.getElementById('cl-pin-in')||{}).value||''; if(clPinHash(v)===clPrivGet().pin){ document.getElementById('cl-pin').remove(); window._clPinGo(); } else { var e=document.getElementById('cl-pin-err'); if(e) e.textContent='Código incorrecto'; } }
@@ -18028,12 +18035,15 @@ function clPrivMenu(){
 }
 function clPrivDraw(){
   var ov=document.getElementById('cl-priv'); if(!ov) return; var g=clPrivGet(), on=!!g.on, hidden=clPrivOn();
-  ov.innerHTML='<div class="sheet"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><span class="serif" style="font-weight:800;font-size:20px;">Privacidad de nombres</span><button aria-label="Cerrar" onclick="document.getElementById(\'cl-priv\').remove()" style="background:none;border:none;font-size:26px;color:var(--muted);cursor:pointer;line-height:1;">×</button></div>'+
-    '<div style="font-size:13px;color:var(--ink-soft);line-height:1.55;margin-bottom:12px;">Con el modo privado, en vez del nombre se ve un <b>alias</b> (por defecto las iniciales, o el que tú elijas en la ficha) en las fichas, en Finanzas y como etiqueta en las tareas. Así puedes tener varias tareas «Atender» y distinguirlas sin exponer a nadie. Es solo para este dispositivo.</div>'+
-    '<button type="button" class="'+(on?'sbtn':'cbtn')+'" style="width:100%;margin-bottom:8px;" onclick="clPrivToggle()">'+(on?'Modo privado activado · desactivar':'Activar modo privado')+'</button>'+
-    (on&&hidden?'<button type="button" class="cbtn" style="width:100%;margin-bottom:8px;" onclick="clPrivReveal()">Ver nombres por 1 minuto</button>':'')+
+  ov.innerHTML='<div class="sheet"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><span class="serif" style="font-weight:800;font-size:20px;">Privacidad</span><button aria-label="Cerrar" onclick="document.getElementById(\'cl-priv\').remove()" style="background:none;border:none;font-size:26px;color:var(--muted);cursor:pointer;line-height:1;">×</button></div>'+
+    '<div style="font-size:13px;color:var(--ink-soft);line-height:1.55;margin-bottom:12px;">Oculta datos sensibles de este dispositivo antes de entrar a Clientes o a Finanzas. Puedes verlos de forma temporal cuando los necesites.</div>'+
+    '<div class="flbl">Nombres de clientes</div><div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:6px;">Se muestra un <b>alias</b> (las iniciales, o el que elijas en la ficha) en las fichas, en Finanzas y en las etiquetas de las tareas.</div>'+
+    '<button type="button" class="'+(on?'sbtn':'cbtn')+'" style="width:100%;margin-bottom:12px;" onclick="clPrivToggle()">'+(on?'Alias activados · desactivar':'Usar alias en vez de nombres')+'</button>'+
+    '<div class="flbl">Montos de Finanzas</div><div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:6px;">Los valores se muestran como «$••••» en Finanzas, Clientes y sus resúmenes.</div>'+
+    '<button type="button" class="'+(g.amt?'sbtn':'cbtn')+'" style="width:100%;margin-bottom:12px;" onclick="clAmtToggle()">'+(g.amt?'Montos ocultos · mostrar':'Ocultar montos')+'</button>'+
+    ((on||g.amt)&&(hidden||clAmtHidden())?'<button type="button" class="cbtn" style="width:100%;margin-bottom:8px;" onclick="clPrivReveal()">Ver datos por 1 minuto</button>':'')+
     '<label class="flbl" style="margin-top:10px;">Código para ver los nombres y proteger secciones (opcional)</label><div style="display:flex;gap:8px;"><input id="cl-newpin" class="finp" type="password" inputmode="numeric" maxlength="8" placeholder="'+(g.pin?'Código guardado · escribe otro o deja vacío para quitarlo':'4 a 8 números')+'" style="margin:0;flex:1;"/><button type="button" class="cbtn" onclick="clPrivSetPin()">Guardar</button></div>'+
-    ''+(g.pin?'<button type="button" class="'+(g.lock?'sbtn':'cbtn')+'" style="width:100%;margin-top:10px;" onclick="clPrivLockToggle()">'+(g.lock?'Pedir código al entrar a Trabajos y Finanzas · activado':'Pedir código al entrar a Trabajos y Finanzas')+'</button>':'')+'<div style="font-size:11px;color:var(--muted);line-height:1.5;margin-top:8px;">Es una cortina visual para miradas ajenas, no un cifrado: los datos siguen guardados igual en tu cuenta.</div></div>';
+    ''+(g.pin?'<button type="button" class="'+(g.lock?'sbtn':'cbtn')+'" style="width:100%;margin-top:10px;" onclick="clPrivLockToggle()">'+(g.lock?'Pedir código al entrar a Clientes y Finanzas · activado':'Pedir código al entrar a Clientes y Finanzas')+'</button>':'')+'<div style="font-size:11px;color:var(--muted);line-height:1.5;margin-top:8px;">Es una cortina visual para miradas ajenas, no un cifrado: los datos siguen guardados igual en tu cuenta.</div></div>';
 }
 // ── contadores rápidos en la tarjeta: +1 sesión / +1 pago sin abrir la ficha ──
 function clQuick(pid,cid,kind,d){
@@ -38798,7 +38808,7 @@ proCapturePendingFromURL();
 // Aquí se compara APP_VERSION con version.json (siempre pedido sin caché).
 // Los datos viven en localStorage/Firebase, que NO se tocan al recargar.
 // IMPORTANTE: al publicar una versión nueva, cambiar el número aquí Y en version.json.
-var APP_VERSION = '2026.11.26.269';
+var APP_VERSION = '2026.11.26.270';
 function checkForUpdate(){
   fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
     .then(function(r){ return r.json(); })
