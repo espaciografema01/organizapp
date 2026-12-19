@@ -5974,7 +5974,7 @@ function renderYoMain(){
     _tile('tema','palette','var(--ink-soft)','var(--line-soft)','Apariencia',currentThemeName,'tema color oscuro claro crema burdeo sepia bosque oceano atardecer galaxia cereza terracota apariencia colores enfoque animacion')+
     _tile('notificaciones','bell','#a85a2a','#fbe3d3','Notificaciones',notifOn?'Activadas':'Desactivadas','notificaciones avisos alertas recordatorios permisos')+
     _tile('modos','bolt','#a37b12','#fbf0cf','Modos de energía',_modeSub,'modos energia baja hiperfoco hiperproductividad vacaciones personalizado ritmo descanso')+
-    _tile('categorias','folder','#6a4fa3','#e8e0f4','Categorías',catModeSub,'categorias despliegue plegar desplegar colores')+
+    _tile('organizacion','folder','#6a4fa3','#e8e0f4','Organización','Categorías y períodos','organizacion categorias despliegue plegar desplegar colores periodos semana mes semestre año objetivos desactivar plantillas semana tipo guardar aplicar reutilizar horario')+
     _tile('temporizador','target','#2f7a5c','#d8eee4','Enfoque',esc(timerCfgSummary()),'enfoque temporizador timer sonidos vibrar pantalla ejercicios rutinas estudio entrenamiento pestaña ubicacion seguimiento barra respiracion')+
     _tile('preferencias','sliders','#3b6fb0','#dde8f6','Preferencias',prefSub,'modo simplificado racha xp niveles sonido efectos consejos sugerencias mensaje recordatorio semana prellenar registros')+
     '</div></div>';
@@ -5987,14 +5987,10 @@ function renderYoMain(){
   var _tplN = (S.templates||[]).length;
   html += '<div class="yo-sec"><style>.yo-tile-s{height:92px;padding:11px;border-radius:12px;gap:8px;}</style>'+
     '<div style="font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:20px 2px 8px;">Más ajustes</div>'+
-    '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;">'+
-    _st("openYoScreen('plan')",'star','Mi plan',isDonante?'Suscripción':'Gratuito','plan suscripcion nivel acceso mejorar premium')+
+    '<div class="yo-grid6" style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;"><style>.yo-grid6>button{grid-column:span 2}.yo-grid6>button:nth-of-type(n+4){grid-column:span 3}</style>'+
     _st("openWeeklyReview()",'bars','Revisión','Balance semanal','revision semanal resumen semana balance atrasado pendiente')+
-    _st("openYoScreen('plantillas')",'layers','Plantillas',_tplN?(_tplN+' guardada'+(_tplN===1?'':'s')):'Semana tipo','plantillas semana tipo guardar aplicar reutilizar horario')+
-    _st("openYoScreen('periodos')",'calgrid','Períodos',periodsSub.length>16?'Personalizados':periodsSub,'periodos semana mes semestre año objetivos desactivar')+
-    _st("openYoScreen('acompanamientos')",'share','Acompañantes','Quién ve tu avance','acompañamientos acompanamientos entrenador profesor kinesiologo profesional invitacion codigo link compartir avance')+
     _st("openYoScreen('calendario')",'calendar','Calendario',cs.enabled?'Sincronizado':'Google · sin conectar','google calendar calendario sincronizar')+
-    _st("openYoScreen('compartir')",'share','Tarjetas','Citas y progreso','compartir tarjetas imagen redes instagram logro racha record resumen meta privacidad cita constancia')+
+    _st("openYoScreen('compartirhub')",'share','Compartir','Tarjetas y avance','compartir tarjetas imagen redes instagram logro racha record resumen meta privacidad cita constancia acompañamientos acompanamientos entrenador profesor kinesiologo profesional invitacion codigo link avance')+
     _st("openYoScreen('datos')",'database','Datos','Respaldo y privacidad','datos privacidad exportar importar restablecer borrar respaldo copia')+
     _st("openYoScreen('ayuda')",'bulb','Ayuda','Tutorial y feedback','ayuda tutorial feedback sugerencias contacto preguntas frecuentes faq como funciona')+
     '</div></div>';
@@ -6013,19 +6009,44 @@ function renderYoMain(){
   html += '</div>';
   return html;
 }
+// Pantallas «hub»: agrupan ajustes parecidos en una sola entrada de Yo.
+function yoHubRows(kind){
+  var cm = {'always-collapsed':'Siempre plegadas','smart':'Plegar las completas','remember':'Recordar tu elección','always-expanded':'Siempre desplegadas'}[S.catCollapseMode||'remember'];
+  var dis = ['semana','mes','semestre','año'].filter(function(p){return S.disabledPeriods && S.disabledPeriods[p];});
+  var per = dis.length ? dis.map(function(p){return PL[p];}).join(', ')+' desactivado'+(dis.length>1?'s':'') : 'Semana, mes, semestre y año';
+  var tn = (S.templates||[]).length;
+  if(kind==='organizacion') return [
+    ['categorias','folder','Categorías',cm],
+    ['periodos','calgrid','Períodos',per],
+    ['plantillas','layers','Plantillas de semana',tn?(tn+' guardada'+(tn===1?'':'s')):'Guarda y reutiliza una semana tipo']
+  ];
+  return [
+    ['compartir','share','Tarjetas para compartir','Imágenes de tus logros, citas y progreso'],
+    ['acompanamientos','eye','Acompañantes','Quién ve tu avance: entrenador, profesor, profesional']
+  ];
+}
+function yoHubHTML(kind){
+  return '<div style="border:1.5px solid var(--line);border-radius:12px;overflow:hidden;background:var(--paper);">'+yoHubRows(kind).map(function(r,i){
+    return '<button type="button" onclick="openYoScreen(\''+r[0]+'\')" style="width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:14px 14px;border:none;'+(i?'border-top:1px solid var(--line-soft);':'')+'background:transparent;cursor:pointer;font-family:Inter,sans-serif;">'+
+      '<span style="width:38px;height:38px;border-radius:10px;background:var(--line-soft);color:var(--ink-soft);display:flex;align-items:center;justify-content:center;flex:none;">'+ico(r[1],19,1.7)+'</span>'+
+      '<span style="flex:1;min-width:0;"><span style="display:block;font-size:15px;font-weight:800;color:var(--ink);">'+r[2]+'</span><span style="display:block;font-size:12px;color:var(--muted);margin-top:2px;line-height:1.4;">'+esc(r[3])+'</span></span><span style="font-size:18px;color:var(--muted-soft);">›</span></button>';
+  }).join('')+'</div>';
+}
 // Envoltorio común de las pantallas dedicadas: título + "‹" para volver.
 function renderYoScreenWrap(screen){
   var titles = {
     perfil:'Perfil', plan:'Nivel de acceso', preferencias:'Preferencias', simplificar:'Simplificar',
     tema:'Apariencia', categorias:'Categorías', periodos:'Períodos', notificaciones:'Notificaciones', calendario:'Google Calendar',
     estadisticas:'Estadísticas', modos:'Modos', temporizador:'Enfoque', faq:'Preguntas frecuentes', plantillas:'Plantillas de semana',
-    ayuda:'Ayuda', datos:'Datos y privacidad', compartir:'Tarjetas para compartir', acompanamientos:'Mis acompañamientos'
+    ayuda:'Ayuda', datos:'Datos y privacidad', compartir:'Tarjetas para compartir', acompanamientos:'Mis acompañamientos',
+    organizacion:'Organización', compartirhub:'Compartir'
   };
   var renderers = {
     perfil:renderYoPerfilScreen, plan:renderYoPlanScreen, preferencias:renderYoPreferenciasScreen, simplificar:renderYoSimplificarScreen,
     tema:renderYoTemaScreen, categorias:renderYoCategoriasScreen, periodos:renderYoPeriodosScreen, notificaciones:renderYoNotificacionesScreen, calendario:renderYoCalendarioScreen,
     estadisticas:renderYoEstadisticasScreen, modos:renderEnergySimple, temporizador:renderYoTemporizadorScreen, faq:renderYoFaqScreen, plantillas:renderTemplates,
-    ayuda:renderYoAyudaScreen, datos:renderYoDatosScreen, compartir:renderYoCompartirScreen, acompanamientos:renderYoAcompanamientosScreen
+    ayuda:renderYoAyudaScreen, datos:renderYoDatosScreen, compartir:renderYoCompartirScreen, acompanamientos:renderYoAcompanamientosScreen,
+    organizacion:function(){ return yoHubHTML('organizacion'); }, compartirhub:function(){ return yoHubHTML('compartirhub'); }
   };
   if(!renderers[screen]){ S.yoScreen=null; return renderYoMain(); }
   var html = '<div style="padding:16px 16px 90px;">';
@@ -6419,26 +6440,27 @@ function renderYoNotificacionesScreen(){
   var drrDays = drr.days || [0,1,2,3,4,5,6];
   var DAY_ABBR = ['L','M','M','J','V','S','D'];
 
-  // 1) Permiso maestro
-  var html = '<div class="card" style="margin-bottom:10px;">'+
-    '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">'+
-      '<div style="flex:1;">'+
-        '<div style="font-weight:700;font-size:14px;color:var(--ink);">'+ico('bell',16,1.8)+' Permiso de notificaciones</div>'+
-        '<div style="font-size:11px;color:var(--muted);margin-top:2px;line-height:1.5;">'+(notifOn?'Activo — elige abajo cuáles quieres recibir. Los avisos solo suenan con la app abierta o en segundo plano reciente; si el sistema la cierra, no llegan.':((Platform.isNative ? S.notifPermission==='denied' : (typeof Notification!=='undefined'&&Notification.permission==='denied'))?'El sistema las tiene bloqueadas para esta app: actívalas en los ajustes del navegador o del teléfono (permisos del sitio).':'Actívalo para poder usar cualquiera de los avisos de abajo. Puedes revisar cómo quedarían configurados igual, sin activarlos todavía.'))+'</div>'+
-      '</div>'+
-      (notifOn
-        ? '<div style="display:flex;flex-direction:column;gap:6px;flex-shrink:0;"><button onclick="testNotif()" class="sbtn" style="font-size:11px;padding:7px 12px;">Probar aviso</button><button onclick="revokeNotif()" class="cbtn" style="font-size:11px;padding:7px 12px;">Desactivar</button></div>'
-        : '<button onclick="grantNotif()" class="sbtn" style="font-size:13px;flex-shrink:0;padding:9px 14px;">Activar</button>'
-      )+
+  var _lab = function(t){ return '<div style="font-size:11px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:22px 2px 8px;">'+t+'</div>'; };
+  var _blocked = (Platform.isNative ? S.notifPermission==='denied' : (typeof Notification!=='undefined'&&Notification.permission==='denied'));
+  var _agendaHTML = '';
+  // 1) Estado general
+  var html = '<div class="card" style="margin-bottom:4px;">'+
+    '<div style="display:flex;align-items:center;gap:12px;">'+
+      '<span style="width:40px;height:40px;border-radius:10px;background:'+(notifOn?'var(--accent-bg)':'var(--line-soft)')+';color:'+(notifOn?'var(--accent-text)':'var(--muted)')+';display:flex;align-items:center;justify-content:center;flex:none;">'+ico('bell',20,1.7)+'</span>'+
+      '<div style="flex:1;min-width:0;"><div style="font-weight:800;font-size:15px;color:var(--ink);">'+(notifOn?'Notificaciones activadas':'Notificaciones desactivadas')+'</div>'+
+      '<div style="font-size:12px;color:var(--muted);margin-top:2px;line-height:1.5;">'+(notifOn?'Elige abajo cuáles quieres recibir.':(_blocked?'El sistema las tiene bloqueadas para esta app. Actívalas en los ajustes del teléfono o del navegador.':'Actívalas para recibir los avisos de abajo. Puedes configurarlos antes.'))+'</div></div>'+
+      (notifOn ? '' : (_blocked ? '' : '<button onclick="grantNotif()" class="sbtn" style="font-size:13px;flex-shrink:0;padding:9px 14px;">Activar</button>'))+
     '</div>'+
+    (notifOn ? '<div style="display:flex;gap:8px;margin-top:12px;"><button onclick="testNotif()" class="cbtn" style="flex:1;font-size:12px;padding:8px 10px;">Enviar aviso de prueba</button><button onclick="revokeNotif()" style="flex:1;background:none;border:none;color:var(--muted);font-size:12px;font-weight:600;cursor:pointer;font-family:Inter,sans-serif;">Desactivar</button></div>'
+      + '<div style="font-size:11px;color:var(--muted);margin-top:10px;line-height:1.5;">Los avisos llegan con la app abierta o usada hace poco; si el sistema la cierra, no se envían.</div>' : '')+
   '</div>';
 
   // 2) Centro de notificaciones — agenda en vivo de lo que queda de hoy
   if(notifOn){
     var agenda = buildNotificationAgenda();
-    html += '<div class="card" style="margin-bottom:10px;">'+
-      '<div style="font-weight:700;font-size:14px;color:var(--ink);margin-bottom:2px;">'+ico('inbox',16,1.8)+' Centro de notificaciones</div>'+
-      '<div style="font-size:11px;color:var(--muted);margin-bottom:'+(agenda.length?12:0)+'px;line-height:1.5;">Lo que está programado para lo que queda de hoy, en orden.</div>'+
+    _agendaHTML = '<div class="card" style="margin-bottom:10px;">'+
+      '<div style="font-weight:700;font-size:14px;color:var(--ink);margin-bottom:2px;">Programado para hoy</div>'+
+      '<div style="font-size:11px;color:var(--muted);margin-bottom:'+(agenda.length?12:0)+'px;line-height:1.5;">Los avisos que aún quedan para el resto del día, en orden.</div>'+
       (agenda.length ? agenda.map(function(it){
         var hh = String(it.time.getHours()).padStart(2,'0'), mm = String(it.time.getMinutes()).padStart(2,'0');
         return '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line-soft);">'+
@@ -6453,19 +6475,21 @@ function renderYoNotificacionesScreen(){
     '</div>';
   }
 
-  // 3) Recordatorio de tareas (timing por defecto)
-  html += '<div class="card" style="margin-bottom:10px;'+(notifOn?'':'opacity:.55;')+'">'+
-    '<div style="font-weight:700;font-size:14px;color:var(--ink);margin-bottom:2px;">'+ico('bell',16,1.8)+' Recordatorio de tareas'+infoBtn('notifdef')+'</div>'+
+  // 3) Aviso de tareas (anticipación por defecto)
+  html += _lab('Tareas con hora')+'<div class="card" style="margin-bottom:4px;'+(notifOn?'':'opacity:.55;')+'">'+
+    '<div style="font-weight:700;font-size:14px;color:var(--ink);">Avisar antes de la hora'+infoBtn('notifdef')+'</div>'+
+    '<div style="font-size:12px;color:var(--muted);margin:2px 0 12px;line-height:1.5;">Con cuánta anticipación llega el aviso de una tarea que tiene hora.</div>'+
     
     '<div id="notif-default-body">'+notifDefaultBodyHTML()+'</div>'+
   '</div>';
 
-  // 4) Recordatorio diario de revisión — hora nativa + días de la semana
-  html += '<div class="card" style="margin-bottom:10px;'+(notifOn?'':'opacity:.55;')+'">'+
+  // 4) Recordatorios
+  html += _lab('Recordatorios')+'<div class="card nt-grp" style="padding-top:0;padding-bottom:0;margin-bottom:4px;"><style>.nt-grp>div:first-of-type{border-top:none!important}</style>'+
+  '<div style="padding:14px 0;border-top:1px solid var(--line-soft);'+(notifOn?'':'opacity:.55;')+'">'+
     '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:'+(drr.on?14:0)+'px;">'+
       '<div style="flex:1;">'+
         '<div style="font-weight:700;font-size:14px;color:var(--ink);">'+ico('list',16,1.8)+' Revisión diaria'+infoBtn('dailyreview')+'</div>'+
-        
+        '<div style="font-size:11px;color:var(--muted);margin-top:2px;line-height:1.5;">Un aviso a la hora que elijas para repasar tus tareas.</div>'+
       '</div>'+
       '<button class="tog" onclick="toggleDailyReviewReminder()" style="background:'+(drr.on?'var(--accent)':'var(--muted-soft)')+';flex-shrink:0;">'+
         '<span class="tok" style="left:'+(drr.on?22:2)+'px;"></span>'+
@@ -6489,14 +6513,14 @@ function renderYoNotificacionesScreen(){
 
   // 4b) Recordatorio para anotar gastos e ingresos
   var rrm = S.regReminder || {on:false, mode:'weekly', hh:20, mm:0, dow:6};
-  html += '<div class="card" style="margin-bottom:10px;'+(notifOn?'':'opacity:.55;')+'">'+
+  html += '<div style="padding:14px 0;border-top:1px solid var(--line-soft);'+(notifOn?'':'opacity:.55;')+'">'+
     '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:'+(rrm.on?14:0)+'px;">'+
-      '<div style="flex:1;"><div style="font-weight:700;font-size:14px;color:var(--ink);">'+ico('coin',16,1.8)+' Anotar gastos e ingresos'+infoBtn('regrem')+'</div></div>'+
+      '<div style="flex:1;"><div style="font-weight:700;font-size:14px;color:var(--ink);">'+ico('coin',16,1.8)+' Anotar gastos e ingresos'+infoBtn('regrem')+'</div><div style="font-size:11px;color:var(--muted);margin-top:2px;line-height:1.5;">Un aviso para que no se te olvide registrar tus movimientos.</div></div>'+
       '<button class="tog" onclick="toggleRegReminder()" style="background:'+(rrm.on?'var(--accent)':'var(--muted-soft)')+';flex-shrink:0;"><span class="tok" style="left:'+(rrm.on?22:2)+'px;"></span></button>'+
     '</div>'+
     (rrm.on ? (
       '<div style="border-top:1px solid var(--line-soft);padding-top:14px;">'+
-        mSegHTML('rr-seg',[['daily','Cada día'],['weekly','Una vez por semana'],['monthEnd','Fin de mes']], rrm.mode, 'setRegReminderMode')+
+        mSegHTML('rr-seg',[['daily','Cada día'],['weekly','Cada semana'],['monthEnd','Fin de mes']], rrm.mode, 'setRegReminderMode')+
         '<div style="display:flex;justify-content:center;margin:12px 0;"><input type="time" value="'+String(rrm.hh||0).padStart(2,'0')+':'+String(rrm.mm||0).padStart(2,'0')+'" onchange="setRegReminderTime(this.value)" style="font-size:20px;font-weight:800;color:var(--ink);border:1.5px solid var(--line);border-radius:12px;padding:8px 14px;background:var(--bg);font-family:Inter,sans-serif;"></div>'+
         (rrm.mode==='weekly' ? '<div style="display:flex;gap:4px;justify-content:center;">'+DAY_ABBR.map(function(ab,i){ var on = rrm.dow===i; return '<button onclick="setRegReminderDow('+i+')" style="width:32px;height:32px;border-radius:50%;border:1.5px solid '+(on?'var(--accent)':'var(--line)')+';background:'+(on?'var(--accent-bg)':'var(--paper)')+';color:'+(on?'var(--accent-text)':'var(--muted)')+';font-size:11px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">'+ab+'</button>'; }).join('')+'</div>' : '')+
       '</div>'
@@ -6505,7 +6529,7 @@ function renderYoNotificacionesScreen(){
 
   // 5) Racha en riesgo (solo si la racha está activa)
   var _htmlPreRacha = html;
-  html += '<div class="card" style="margin-bottom:10px;'+(notifOn?'':'opacity:.55;')+'">'+
+  html += '<div style="padding:14px 0;border-top:1px solid var(--line-soft);'+(notifOn?'':'opacity:.55;')+'">'+
     '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:'+(sr.on?14:0)+'px;">'+
       '<div style="flex:1;">'+
         '<div style="font-weight:700;font-size:14px;color:var(--ink);display:flex;align-items:center;gap:6px;"><span style="color:var(--accent-text);display:inline-flex;">'+ico('flame',16,1.8)+'</span>Racha en riesgo</div>'+
@@ -6525,13 +6549,14 @@ function renderYoNotificacionesScreen(){
     ) : '')+
   '</div>';
   if(S.simpleMode||S.streakDisabled) html = _htmlPreRacha;
+  html += '</div>';
 
-  // 6) Horario de silencio
-  html += '<div class="card" style="margin-bottom:10px;'+(notifOn?'':'opacity:.55;')+'">'+
+  // 6) No molestar
+  html += _lab('No molestar')+'<div class="card" style="margin-bottom:4px;'+(notifOn?'':'opacity:.55;')+'">'+
     '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:'+(qh.on?14:0)+'px;">'+
       '<div style="flex:1;">'+
         '<div style="font-weight:700;font-size:14px;color:var(--ink);">'+ico('moon',16,1.8)+' Horario de silencio</div>'+
-        '<div style="font-size:11px;color:var(--muted);margin-top:2px;line-height:1.5;">Los avisos se posponen hasta que termine el rango.</div>'+
+        '<div style="font-size:11px;color:var(--muted);margin-top:2px;line-height:1.5;">Durante este rango no suena nada; los avisos esperan a que termine.</div>'+
       '</div>'+
       '<button class="tog" onclick="toggleQuietHours()" style="background:'+(qh.on?'var(--accent)':'var(--muted-soft)')+';flex-shrink:0;">'+
         '<span class="tok" style="left:'+(qh.on?22:2)+'px;"></span>'+
@@ -6552,6 +6577,7 @@ function renderYoNotificacionesScreen(){
     ) : '')+
   '</div>';
 
+  if(notifOn && _agendaHTML) html += _lab('Hoy')+_agendaHTML;
   return html;
 }
 
@@ -7407,7 +7433,7 @@ var REG_TEMPLATES = {
 // Carpetas sugeridas: puntos de partida opcionales, modificables y eliminables.
 var REG_SUGGESTED = [
   {name:'Pesas',    tpl:'m_peso',   hint:'Ejercicio (ej. Press de banca)'},
-  {name:'Trote',    tpl:'m_tiempo', hint:'Distancia (ej. 5 km, 10 km, 5 km con lastre)'},
+  {name:'Trote',    tpl:'m_tiempo', feed:['trote'], hint:'Distancia (ej. 5 km, 10 km, 5 km con lastre)'},
   {name:'Escalada', tpl:'m_nivel',  hint:'Tipo (ej. Bloques, Vías)', metrics:[{name:'Cantidad',unit:'',better:'high'},{name:'Grado',unit:'V',better:'high'}]},
   {name:'Dedos',    tpl:'m_peso',   hint:'Agarre y regleta (ej. Media garra 20 mm)', metrics:[{name:'Peso',unit:'kg',better:'high'},{name:'Tiempo de apoyo',unit:'s',better:'high'}]},
   {name:'Idiomas',  tpl:'m_cant',   hint:'Qué cuentas (ej. Palabras nuevas)'}
@@ -8019,6 +8045,7 @@ function regEditorBodyHTML(){
       }).join('')+'<div style="height:12px;"></div>';
     }
     html += '<label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink);margin:2px 0 14px;cursor:pointer;"><input type="checkbox" '+(r.hidden?'checked':'')+' onchange="hidRegCheck(this)" style="width:18px;height:18px;accent-color:var(--accent);"/> Ocultar este registro</label>';
+    if(r.kind==='metrics') html += reFeedHTML(r);
     if(r.kind==='metrics') html += mSecLabel('En resúmenes para compartir')+'<input class="finp" id="re-shareunder" list="re-share-dl" placeholder="Mostrar bajo la actividad… (ej. Escalada)" maxlength="30" value="'+esc(r.shareUnder||'')+'" oninput="RE.reg.shareUnder=this.value.trim()" style="margin-bottom:6px;"/><datalist id="re-share-dl">'+(actLive().map(function(a){return a.name;}).concat(['Escalada','Pesas','Correr','Ciclismo']).filter(function(v,i,ar){return v && ar.indexOf(v)===i;}).map(function(v){return '<option value="'+esc(v)+'">';}).join(''))+'</datalist><div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:14px;">Las marcas de este mes o semana aparecen como detalle bajo esa actividad (ej. “9 bloques rojos”). Si lo dejas vacío, se muestra solo cuando el nombre del registro coincide con una actividad.</div>'+
     mSecLabel('Dificultad extra')+'<div id="re-mods">'+reModsHTML()+'</div><div style="height:14px;"></div>';
     if(pzOn(r)) html += rePzAdvHTML(r); else if(!isFin) html += mSecLabel('Metas')+'<div id="re-goals">'+reGoalsHTML()+'</div><div style="height:14px;"></div>';
@@ -8201,11 +8228,19 @@ function reSetKind(k){
   RE.reg.goals = []; RE.gd = null; RE.reg.recurring = []; RE.reg.budgets = [];
   reRerender();
 }
+function reFeedHTML(r){
+  var on = r.feedAct||[];
+  return mSecLabel('Se llena sola desde Entrenar')+'<div style="font-size:12px;color:var(--muted);line-height:1.5;margin:-4px 0 8px;">Al terminar o importar una actividad, se anota aquí con su distancia y tiempo, sin preguntarte.</div>'+
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;">'+['trote','caminata','bici'].map(function(k){ var a = on.indexOf(k)>=0;
+      return '<button type="button" onclick="reFeedToggle(\''+k+'\')" style="padding:6px 12px;border:1.5px solid '+(a?'var(--accent)':'var(--line)')+';background:'+(a?'var(--accent-bg)':'var(--bg)')+';color:'+(a?'var(--accent-text)':'var(--ink-soft)')+';border-radius:8px;font-size:12px;font-weight:'+(a?800:600)+';cursor:pointer;font-family:Inter,sans-serif;">'+actType(k).name+'</button>'; }).join('')+'</div>';
+}
+function reFeedToggle(k){ var a = (RE.reg.feedAct||[]).slice(), i = a.indexOf(k); if(i>=0) a.splice(i,1); else a.push(k); RE.reg.feedAct = a; reRerender(); }
 function reApplySuggested(n){
   var x = REG_SUGGESTED[n]; if(!x) return; var t = REG_TEMPLATES[x.tpl];
   RE.reg.metrics = (x.metrics||t.metrics).map(function(m){return {id:uid(), name:m.name, unit:m.unit, better:m.better};});
   RE.reg.labelHint = x.hint||t.labelHint;
   RE.reg.name = x.name;
+  if(x.feed) RE.reg.feedAct = x.feed.slice();
   reRerender();
 }
 function reApplyTemplate(key){
@@ -9145,9 +9180,10 @@ function svgBars2(groups){
 
 // ── Estadísticas por registro ───────────────────────────────────────────────
 
-var GOAL_PER = {semana:'semanal', mes:'mensual', 'año':'anual'};
+var GOAL_PER = {semana:'semanal', mes:'mensual', 'año':'anual', todo:''};
 function goalRange(period){
   var now = new Date(), y=now.getFullYear(), m=now.getMonth();
+  if(period==='todo') return {from:'0000-01-01', to:'9999-12-31', end:new Date(2100,0,1)};
   if(period==='semana'){
     var mon = new Date(now.getFullYear(), now.getMonth(), now.getDate()-todayIdx());
     var sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate()+6);
@@ -9168,8 +9204,12 @@ function regGoalValue(reg, g, Rover){
   if(g.what==='__count') return es.length;
   var vs = es.filter(function(e){return e.values&&e.values[g.what]!=null;}).map(function(e){return e.values[g.what];});
   if(!vs.length) return 0;
+  if(g.agg==='best'){ var _m = (reg.metrics||[]).find(function(x){return x.id===g.what;}); return (_m&&_m.better==='low') ? Math.min.apply(null,vs) : Math.max.apply(null,vs); }
   return g.agg==='max' ? Math.max.apply(null,vs) : vs.reduce(function(a,b){return a+b;},0);
 }
+function regGoalLow(reg,g){ if(g.agg!=='best') return false; var m=(reg.metrics||[]).find(function(x){return x.id===g.what;}); return !!(m&&m.better==='low'); }
+function regGoalMet(reg,g,v){ return regGoalLow(reg,g) ? (v>0 && v<=g.target) : v>=g.target; }
+function regGoalPct(reg,g,v){ if(!(g.target>0)) return 0; if(regGoalLow(reg,g)) return v>0 ? Math.min(100,Math.round(g.target/v*100)) : 0; return Math.min(100,Math.round(v/g.target*100)); }
 // ── Revisión de fin de mes: mantener o ajustar presupuestos y metas mensuales ──
 var FR = null;
 function finReviewList(){
@@ -9203,7 +9243,7 @@ function finReviewDraw(){
     rowsB += '<div style="padding:10px 0;border-bottom:1px solid var(--line-soft);"><div style="display:flex;align-items:center;gap:10px;"><div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:700;color:var(--ink);">'+esc(regCatName(reg,b.catId)||b.label||'Total de gastos')+'</div><div style="font-size:12px;color:'+(over?'var(--bad)':'var(--muted)')+';margin-top:1px;">Gastaste '+fmtMoney(spent,cur)+' de '+fmtMoney(b.amount,cur)+(over?' · te pasaste':'')+'</div></div><input id="fr-b-'+b.id+'" type="text" inputmode="numeric" value="'+Math.round(b.amount)+'" style="'+inp+'"></div><div style="height:5px;background:var(--line);border-radius:3px;margin-top:7px;overflow:hidden;"><div style="height:100%;width:'+pct+'%;background:'+(over?'var(--bad)':(reg.color||'var(--accent)'))+';"></div></div></div>';
   });
   (reg.goals||[]).filter(function(g){ return g.period==='mes' && g.target>0; }).forEach(function(g){
-    var v = regGoalValue(reg, g, R), ok = (reg.kind==='finance' && g.what==='out') ? v<=g.target : v>=g.target;
+    var v = regGoalValue(reg, g, R), ok = (reg.kind==='finance' && g.what==='out') ? v<=g.target : regGoalMet(reg,g,v);
     rowsG += '<div style="padding:10px 0;border-bottom:1px solid var(--line-soft);display:flex;align-items:center;gap:10px;"><div style="flex:1;min-width:0;"><div style="font-size:14px;font-weight:700;color:var(--ink);">'+esc(regGoalTitle(reg,g))+'</div><div style="font-size:12px;color:'+(ok?'var(--good)':'var(--muted)')+';margin-top:1px;">'+(ok?'✓ Cumplida · ':'')+regGoalFmt(reg,g,v)+' de '+regGoalFmt(reg,g,g.target)+'</div></div><input id="fr-g-'+g.id+'" type="text" inputmode="decimal" value="'+String(g.target).replace('.',',')+'" style="'+inp+'"></div>';
   });
   var mname = REG_MONTHS_FULL[it.pd.getMonth()];
@@ -9237,12 +9277,12 @@ function finReviewDone(save){
 }
 function regGoalTitle(reg, g){ return regGoalTitleBase(reg,g) + (g.label ? ' · '+g.label : ''); }
 function regGoalTitleBase(reg, g){
-  var per = GOAL_PER[g.period]||g.period;
+  var per = g.period==='todo' ? '' : (GOAL_PER[g.period]||g.period);
   if(reg.kind==='finance') return (g.what==='in'?'Ingresos':(g.what==='out'?'Límite de gastos':'Ahorro neto'))+' '+per;
   if(reg.kind==='habit') return 'Días cumplidos '+per+'es';
   if(g.what==='__count') return 'Sesiones '+per+'es';
   var m = (reg.metrics||[]).find(function(x){return x.id===g.what;});
-  return (g.agg==='max'?'Mejor ':'Total de ')+(m?m.name:'métrica')+' '+per;
+  return ((g.agg==='max'||g.agg==='best')?'Mejor ':'Total de ')+(m?m.name:'métrica')+(per?' '+per:'');
 }
 function regGoalUnit(reg, g){
   if(reg.kind==='finance') return reg.currency||'$';
@@ -9255,17 +9295,17 @@ function regGoalFmt(reg, g, v){
 }
 // Ítem 'maxTarget' para dibujar la meta en el gráfico de una métrica
 function regMetricTarget(reg, metricId){
-  var g = (reg.goals||[]).find(function(x){return x.what===metricId && x.agg==='max';});
+  var g = (reg.goals||[]).find(function(x){return x.what===metricId && (x.agg==='max'||x.agg==='best');});
   return g ? g.target : null;
 }
 function regGoalsHTML(reg, noHead){
   var goals = reg.goals||[];
   var planTasks = S.tasks.filter(function(t){return t.registryId===reg.id && t.period!=='dia' && !(goals.some(function(g){return g.planTaskId===t.id;}));});
   var head = noHead?'':'<div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:4px 0 8px;display:flex;justify-content:space-between;align-items:center;"><span>Metas</span><span onclick="openRegEditor(\''+reg.id+'\')" style="color:var(--accent-text);text-transform:none;letter-spacing:0;cursor:pointer;font-size:12px;">+ Agregar</span></div>';
-  if(!goals.length && !planTasks.length) return head+'<div style="font-size:12px;color:var(--muted);margin-bottom:14px;">Aún no hay metas. Agrégalas desde ⚙ (semanales, mensuales o anuales).</div>';
+  if(!goals.length && !planTasks.length) return head+'<div style="font-size:12px;color:var(--muted);margin-bottom:14px;">Aún no hay metas. Puedes fijar una cuando quieras.</div>';
   var html = head;
   goals.forEach(function(g){
-    var v = regGoalValue(reg,g), pct = g.target>0 ? Math.min(100, Math.round(v/g.target*100)) : 0;
+    var v = regGoalValue(reg,g), pct = regGoalPct(reg,g,v);
     var limit = reg.kind==='finance' && g.what==='out';
     var over = limit && v>g.target;
     var col = over ? 'var(--bad)' : (pct>=100 ? 'var(--good)' : reg.color);
@@ -9273,7 +9313,7 @@ function regGoalsHTML(reg, noHead){
     html += '<div style="background:var(--bg);border-radius:12px;padding:10px 12px;margin-bottom:8px;">'+
       '<div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:5px;"><span style="font-size:13px;font-weight:700;color:var(--ink);">'+esc(regGoalTitle(reg,g))+(g.planTaskId?' <span title="También está en Plan" style="font-size:10px;font-weight:700;color:var(--muted);">· en Plan</span>':'')+'</span><span style="font-size:12px;font-weight:800;color:'+col+';">'+pct+'%</span></div>'+
       '<div style="height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:5px;"><div style="width:'+pct+'%;height:100%;background:'+col+';"></div></div>'+
-      '<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);"><span>'+regGoalFmt(reg,g,v)+' de '+regGoalFmt(reg,g,g.target)+'</span><span>'+(over?'⚠ te pasaste por '+regGoalFmt(reg,g,v-g.target):(pct>=100?'¡Meta lograda!':(limit?'quedan ':'faltan ')+regGoalFmt(reg,g,Math.max(0,g.target-v))+' · '+left+' d'))+'</span></div>'+
+      '<div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);"><span>'+regGoalFmt(reg,g,v)+' de '+regGoalFmt(reg,g,g.target)+'</span><span>'+(over?'⚠ te pasaste por '+regGoalFmt(reg,g,v-g.target):(pct>=100?'¡Meta lograda!':(limit?'quedan ':'faltan ')+regGoalFmt(reg,g,regGoalLow(reg,g)?(v>0?Math.max(0,v-g.target):g.target):Math.max(0,g.target-v))+(g.period==='todo'?'':' · '+left+' d')))+'</span></div>'+
     '</div>';
   });
   planTasks.forEach(function(t){
@@ -9292,7 +9332,7 @@ function syncRegGoalsToPlan(reg){
     var t = S.tasks.find(function(x){return x.id===g.planTaskId;});
     if(!t){ return; }
     var v = regGoalValue(reg,g);
-    var ok = (reg.kind==='finance' && g.what==='out') ? false : v>=g.target;
+    var ok = (reg.kind==='finance' && g.what==='out') ? false : regGoalMet(reg,g,v);
     // Metas de conteo (ej. 35 rutas rojas): la tarea de Plan muestra el avance real (x/35) y se va llenando sola.
     if(reg.kind!=='finance' && g.agg!=='max' && g.target>=2 && g.target<=999 && !t.done){
       var nq = Math.round(g.target), np = Math.max(0, Math.min(nq, Math.floor(v)));
@@ -9611,6 +9651,80 @@ function setRegLabelFilter(regId, label){
   S._regLabel[regId] = label;
   refreshRegViews();
 }
+// ── Récords por marca (ejercicio, distancia, agarre…) y meta rápida ──
+function markFmtVal(m, v){
+  var u = (m.unit||'').toLowerCase();
+  if((m.better==='low' || /tiempo/i.test(m.name||'')) && (u==='min'||u==='')){ var t = Math.round(v*60), h = Math.floor(t/3600), mi = Math.floor(t%3600/60), sc = t%60; return (h?h+':'+('0'+mi).slice(-2):mi)+':'+('0'+sc).slice(-2); }
+  return fmtNum(v)+(m.unit?' '+m.unit:'');
+}
+function markRecordOf(reg, label){
+  var ms = (reg.metrics||[]).filter(function(m){return (m.name||'').trim();});
+  var es = regEntries(reg).filter(function(e){ return (e.label||'')===label && e.values; });
+  var lead = ms.find(function(m){ return m.better!=='none' && es.some(function(e){return e.values[m.id]!=null;}); });
+  if(!lead) return null;
+  var withV = es.filter(function(e){return e.values[lead.id]!=null;}), best = null;
+  var second = ms.find(function(m){ return m.id!==lead.id && /rep/i.test((m.unit||'')+' '+(m.name||'')); });
+  withV.forEach(function(e){
+    if(!best){ best = e; return; }
+    var a = e.values[lead.id], b = best.values[lead.id];
+    var better = lead.better==='low' ? a<b : a>b;
+    if(a===b && second && (e.values[second.id]||0)>(best.values[second.id]||0)) better = true;
+    if(better) best = e;
+  });
+  var txt = markFmtVal(lead, best.values[lead.id]);
+  ms.forEach(function(m){ if(m.id===lead.id || best.values[m.id]==null) return; txt += (/rep/i.test((m.unit||'')+' '+(m.name||''))) ? ' × '+fmtNum(best.values[m.id])+' reps' : ' · '+m.name+' '+markFmtVal(m,best.values[m.id]); });
+  return {txt:txt, date:best.date, n:es.length, lead:lead};
+}
+function markRecordsHTML(reg, es, labels, sel){
+  if(sel!=='*' || !labels.length) return '';
+  var rows = labels.slice(0,12).map(function(l){ var r = markRecordOf(reg,l); return r ? {l:l,r:r} : null; }).filter(Boolean);
+  if(!rows.length) return '';
+  var q = function(x){ return String(x).replace(/\\/g,'\\\\').replace(/'/g,"\\'"); };
+  return '<div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:4px 0 8px;display:flex;justify-content:space-between;align-items:center;"><span>Mis récords</span><button type="button" onclick="openMarkGoal(\''+reg.id+'\',\'\')" style="background:none;border:none;color:var(--accent-text);font-size:12px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;text-transform:none;letter-spacing:0;">Fijar una meta</button></div>'+
+    '<div style="border:1.5px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:14px;">'+rows.map(function(x,i){
+      return '<button type="button" onclick="setRegLabelFilter(\''+reg.id+'\',\''+q(x.l)+'\')" style="width:100%;display:flex;align-items:center;gap:10px;text-align:left;padding:10px 12px;border:none;'+(i?'border-top:1px solid var(--line-soft);':'')+'background:var(--paper);cursor:pointer;font-family:Inter,sans-serif;">'+
+        '<span style="flex:1;min-width:0;"><b style="display:block;font-size:14px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(x.l)+'</b><span style="display:block;font-size:11px;color:var(--muted);">'+x.r.n+(x.r.n===1?' registro':' registros')+' · récord el '+fmtShortDate(x.r.date)+'</span></span>'+
+        '<span style="font-size:15px;font-weight:800;color:'+reg.color+';white-space:nowrap;">'+esc(x.r.txt)+'</span></button>'; }).join('')+'</div>';
+}
+var MG = null;
+function openMarkGoal(regId, label){
+  var reg = regById(regId); if(!reg) return; removeOverlay('mgoal');
+  var ms = (reg.metrics||[]).filter(function(m){return (m.name||'').trim() && m.better!=='none';});
+  if(!ms.length){ toast('Esta marca no tiene medidas con récord'); return; }
+  var labels = []; regEntries(reg).forEach(function(e){ if(e.label && labels.indexOf(e.label)<0) labels.push(e.label); });
+  MG = {regId:regId, label:label||labels[0]||'', what:ms[0].id, period:'todo'};
+  var ov = document.createElement('div'); ov.className='overlay'; ov.id='mgoal'; ov.style.zIndex = 700;
+  ov.addEventListener('click',function(e){ if(e.target===ov) removeOverlay('mgoal'); });
+  ov.innerHTML = '<div class="sheet" id="mgoal-sheet"></div>'; document.body.appendChild(ov); markGoalDraw();
+}
+function markGoalDraw(){
+  var reg = regById(MG.regId), sh = document.getElementById('mgoal-sheet'); if(!reg||!sh) return;
+  var ms = (reg.metrics||[]).filter(function(m){return (m.name||'').trim() && m.better!=='none';}), m = ms.find(function(x){return x.id===MG.what;}) || ms[0];
+  var labels = []; regEntries(reg).forEach(function(e){ if(e.label && labels.indexOf(e.label)<0) labels.push(e.label); });
+  var cur = markRecordOf(reg, MG.label);
+  var low = m.better==='low', isTime = low && (!m.unit || (m.unit||'').toLowerCase()==='min');
+  sh.innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><span class="serif" style="font-weight:700;font-size:20px;">Fijar una meta</span><button aria-label="Cerrar" onclick="removeOverlay(\'mgoal\')" style="background:none;border:none;font-size:24px;color:var(--muted);cursor:pointer;line-height:1;">×</button></div>'+
+    mSecLabel('¿En cuál?')+'<input id="mg-label" class="finp" list="mg-labels" placeholder="'+esc(reg.labelHint||'Ej. Press de banca')+'" value="'+esc(MG.label)+'" oninput="MG.label=this.value.trim()" onchange="markGoalDraw()" style="margin-bottom:12px;"/><datalist id="mg-labels">'+labels.map(function(l){return '<option value="'+esc(l)+'">';}).join('')+'</datalist>'+
+    (ms.length>1 ? mSecLabel('Medida')+'<select class="finp" onchange="MG.what=this.value;markGoalDraw()" style="margin-bottom:12px;">'+ms.map(function(x){return '<option value="'+x.id+'"'+(x.id===m.id?' selected':'')+'>'+esc(x.name)+'</option>';}).join('')+'</select>' : '')+
+    mSecLabel(low?'Quiero bajar a':'Quiero llegar a')+'<input id="mg-target" class="finp" type="text" inputmode="decimal" placeholder="'+(isTime?'Ej. 24:30':'Número')+'" style="margin-bottom:6px;"/>'+
+    '<div style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.5;">'+(cur&&cur.lead.id===m.id?'Tu récord actual: <b>'+esc(cur.txt.split(' ×')[0])+'</b>. ':'')+(isTime?'Puedes escribir minutos y segundos (24:30). ':'')+(m.unit?'Unidad: '+esc(m.unit)+'.':'')+'</div>'+
+    mSecLabel('¿Para cuándo?')+mSegHTML('mg-per',[['todo','Sin plazo'],['mes','Este mes'],['año','Este año']],MG.period,'markGoalPer')+
+    '<div style="display:flex;gap:8px;margin-top:16px;"><button class="sbtn" style="flex:1;" onclick="markGoalSave()">Fijar meta</button><button class="cbtn" style="flex:1;" onclick="removeOverlay(\'mgoal\')">Cancelar</button></div>';
+}
+function markGoalPer(v){ MG.period = v; mRefreshSeg('mg-per', v); }
+function markGoalSave(){
+  var reg = regById(MG.regId); if(!reg) return;
+  var m = (reg.metrics||[]).find(function(x){return x.id===MG.what;}); if(!m) return;
+  var raw = String((document.getElementById('mg-target')||{value:''}).value||'').trim(), t;
+  if(/^\d+:\d{1,2}$/.test(raw)){ var p = raw.split(':'); t = (+p[0]) + (+p[1])/60; if((m.unit||'').toLowerCase()==='s') t = (+p[0])*60 + (+p[1]); }
+  else t = parseNumInput(raw);
+  if(!(t>0)){ toast('Escribe un objetivo mayor que 0'); return; }
+  var g = {id:uid(), period:MG.period, what:m.id, agg:'best', target:Math.round(t*100)/100, label:(MG.label||'').trim()};
+  reg.goals = (reg.goals||[]).concat([g]); reg.updatedAt = new Date().toISOString();
+  saveState(); removeOverlay('mgoal'); try{ regViewRerender(reg.id); }catch(e){} try{ render(); }catch(e){}
+  toast('✓ Meta fijada');
+  if(g.period!=='todo') setTimeout(function(){ offerPlanGoals(reg.id,[g.id]); }, 300);
+}
 function metricsStatsHTML(reg){
   var es = regEntries(reg);
   if(!es.length) return '';
@@ -9627,7 +9741,7 @@ function metricsStatsHTML(reg){
         return '<button type="button" onclick="setRegLabelFilter(\''+reg.id+'\',\''+p[0].replace(/\\/g,'\\\\').replace(/'/g,"\\'")+'\')" style="flex-shrink:0;padding:5px 11px;border:1.5px solid '+(on?reg.color:'var(--line)')+';background:'+(on?reg.color+'22':'transparent')+';color:'+(on?reg.color:'var(--muted)')+';border-radius:12px;font-size:12px;font-weight:600;cursor:pointer;font-family:Inter,sans-serif;white-space:nowrap;">'+esc(p[1])+'</button>';
       }).join('')+'</div>';
   }
-  html = regGoalsHTML(reg)+html;
+  html = regGoalsHTML(reg)+markRecordsHTML(reg, es, labels, sel)+html;
   (reg.metrics||[]).forEach(function(m){
     var series = fes.filter(function(e){return e.values && e.values[m.id]!=null;}).sort(function(a,b){return (a.date+(a.ts||0)).toString().localeCompare((b.date+(b.ts||0)).toString());});
     if(!series.length) return;
@@ -14276,6 +14390,7 @@ function actManSave(){
   if(!S.timerHistory) S.timerHistory = []; S.timerHistory.push(h); timerHistAward(h); act.histId = h.id;
   if(!S.activities) S.activities = []; S.activities.push(act);
   try{ actCheckRecords(act); }catch(e){}
+  try{ marksFeedAct(act); }catch(e){}
   try{ actFeedSkills(act); }catch(e){}
   try{ chalSync(); }catch(e){}
   if(S.timerHistory.length>600) S.timerHistory = S.timerHistory.slice(-600);
@@ -14672,6 +14787,36 @@ function actFinish(){
   if(a.pts.length<2 || a.dist<20){ toast('Muy corta para guardarla'); return; }
   actCreate({type:a.type, skills:a.skills, pts:a.pts, dist:a.dist, gain:a.gain, movSec:a.movSec, sec:el, startedAt:a.startedAt, diff:a.diff});
 }
+// ── Entrenar → Marcas: una Marca puede llenarse sola con las actividades (Correr, Caminar, Ciclismo) ──
+var MARK_DIST = [[1,'1 km'],[3,'3 km'],[5,'5 km'],[10,'10 km'],[15,'15 km'],[21.0975,'21 km'],[42.195,'42 km']];
+function markLabelForKm(km){
+  var b = null; MARK_DIST.forEach(function(d){ if(Math.abs(km-d[0])/d[0] <= 0.05) b = d[1]; });
+  return b || (fmtNum(Math.round(km*10)/10)+' km');
+}
+function marksFeedAct(act, quiet){
+  if(!act || !(act.km>0) || !(act.sec>0)) return [];
+  var broken = [];
+  regListAll().forEach(function(reg){
+    if(reg.kind!=='metrics' || (reg.feedAct||[]).indexOf(act.type)<0) return;
+    if(regEntries(reg).some(function(e){ return e.actId===act.id; })) return;
+    var vals = {};
+    (reg.metrics||[]).forEach(function(m){
+      var key = ((m.name||'')+' '+(m.unit||'')).toLowerCase();
+      if(/distancia|\bkm\b/.test(key)) vals[m.id] = Math.round(act.km*100)/100;
+      else if(/tiempo|duraci|\bmin\b|\bs\b|seg|hora/.test(key)){
+        var u = (m.unit||'').toLowerCase();
+        vals[m.id] = (u==='s'||/seg/.test(u)) ? act.sec : (u==='h'||/hora/.test(u)) ? Math.round(act.sec/360)/10 : Math.round(act.sec/6)/10;
+      }
+    });
+    if(!Object.keys(vals).length) return;
+    var entry = {id:uid(), date:act.date, label:markLabelForKm(act.km), values:vals, note:'', auto:true, actId:act.id, ts:Date.now()};
+    try{ broken = broken.concat(regRecordsBroken(reg, entry)); }catch(e){}
+    reg.entries = (reg.entries||[]).concat([entry]); reg.updatedAt = new Date().toISOString();
+    try{ syncRegXP(reg, entry); }catch(e){}
+  });
+  if(broken.length && !quiet) setTimeout(function(){ try{ playSound('achievement'); showRewardToast('¡Nueva marca!', broken.join(' · ')); }catch(e){} }, 900);
+  return broken;
+}
 function actCreate(o){
   var km = o.dist/1000, route = actSimplify(o.pts, 600).map(function(p){ return [Math.round(p[0]*1e5)/1e5, Math.round(p[1]*1e5)/1e5, Math.round((p[2]-o.startedAt)/1000), p[3]]; });
   var act = {id:uid(), ts:Date.now(), date:localDateStr(new Date(o.startedAt)), startedAt:o.startedAt, type:o.type, name:actType(o.type).name, sec:Math.round(o.sec), movSec:Math.round(o.movSec), km:Math.round(km*1000)/1000, gain:Math.round(o.gain), kg:+S.bodyKg||0, route:route, skills:(o.skills||[]).filter(function(id){return !!skFindAny(id);}), updatedAt:Date.now()};
@@ -14685,6 +14830,7 @@ function actCreate(o){
   if(!S.timerHistory) S.timerHistory = []; S.timerHistory.push(h); timerHistAward(h); try{ chalSync(); }catch(e){} act.histId = h.id;
   if(!S.activities) S.activities = []; S.activities.push(act);
   var _rec = []; try{ _rec = actCheckRecords(act); }catch(e){}
+  try{ marksFeedAct(act); }catch(e){}
   try{ actFeedSkills(act); }catch(e){}
   try{ chalSync(); }catch(e){}
   saveState(); render(); openActSummary(act.id);
@@ -15112,6 +15258,7 @@ function actCreateHealth(w, type, review){
   if(!S.timerHistory) S.timerHistory = []; S.timerHistory.push(h); timerHistAward(h); act.histId = h.id;
   if(!S.activities) S.activities = []; S.activities.push(act);
   try{ actCheckRecords(act); }catch(x){}
+  try{ marksFeedAct(act, true); }catch(x){}
   try{ actFeedSkills(act); }catch(x){}
   return act;
 }
@@ -25112,9 +25259,9 @@ function renderTimerHome(){
   enfPrefLoad();
   if(_tab==='entrenar' && S._entSub==='cue' && !featureLocked('cuerpo')){
     window._cueEmbed = true; var _cb = ''; try{ _cb = renderCuerpoTab(); }finally{ window._cueEmbed = false; }
-    return '<div class="enf-bg enf-t-entrenar'+(S.enfAnim===false?' enf-noanim':'')+'" style="'+enfColVars('entrenar')+'padding:16px 16px 90px;">'+enfHeadHTML()+enfSubTabsHTML()+'<div style="margin:0 -16px;">'+_cb+'</div></div>';
+    return '<div id="enf-swipe-area" class="enf-bg enf-t-entrenar'+(S.enfAnim===false?' enf-noanim':'')+'" style="'+enfColVars('entrenar')+'padding:16px 16px 90px;">'+enfHeadHTML()+enfSubTabsHTML()+'<div style="margin:0 -16px;">'+_cb+'</div></div>';
   }
-  var pre = '<div class="enf-bg enf-t-'+_tab+(S.enfAnim===false?' enf-noanim':'')+'" style="'+enfColVars(_tab)+'padding:16px 16px 90px;">'+enfHeadHTML()+(_tab==='entrenar'?enfSubTabsHTML():'')+revCardHTML()+enfLvHeroHTML(_tab)+(_tab==='entrenar' ? timerPausedHTML()+enfHeroHTML() : timerPausedHTML())+((_tab==='entrenar' && enfLayoutCur()==='b') ? enfStatsBlock(_kind) : '');
+  var pre = '<div id="enf-swipe-area" class="enf-bg enf-t-'+_tab+(S.enfAnim===false?' enf-noanim':'')+'" style="'+enfColVars(_tab)+'padding:16px 16px 90px;">'+enfHeadHTML()+(_tab==='entrenar'?enfSubTabsHTML():'')+revCardHTML()+enfLvHeroHTML(_tab)+(_tab==='entrenar' ? timerPausedHTML()+enfHeroHTML() : timerPausedHTML())+((_tab==='entrenar' && enfLayoutCur()==='b') ? enfStatsBlock(_kind) : '');
   var post = ((_tab==='entrenar' && enfLayoutCur()==='b') ? '' : enfStatsBlock(_kind))+trainHistCardHTML(_kind);
   var html = '', tilesHTML = '';
   if(_tab==='respiracion' || _tab==='estudio') return pre+enfTechHTML(_tab)+post+'</div>';
@@ -38222,10 +38369,11 @@ syncNotifPermission();
     if(S.tab==='plan'||S.tab==='objetivos') return swipePlanOn() ? 'objetivos' : null;
     if(S.tab==='progreso') return (swipePlanOn() && !S.simpleMode) ? 'progreso' : null;
     if(S.tab==='proyectos') return swipePlanOn() ? 'registros' : null;
+    if(S.tab==='timer') return (swipePlanOn() && enfSegCur()!=='pro') ? 'enfoque' : null;
     if(S.tab==='energia'||S.tab==='modos'||S.tab==='plantillas') return 'energia';
     return null;
   }
-  function isPlanMode(m){ return m==='objetivos'||m==='calendarios'||m==='progreso'||m==='registros'; }
+  function isPlanMode(m){ return m==='objetivos'||m==='calendarios'||m==='progreso'||m==='registros'||m==='enfoque'; }
   function currentSubtab(mode){
     if(mode==='energia') return (S.tab==='plantillas')?'plantillas':'modos';
     return null;
@@ -38253,6 +38401,7 @@ syncNotifPermission();
   function planNeighbors(mode){
     if(mode==='objetivos'){ var ps=enabledGoalPeriods(); return {list:ps, idx:ps.indexOf(S.period)}; }
     if(mode==='progreso'){ var sg=['logros']; if(!featureLocked('habilidades')) sg.push('habs'); return {list:sg, idx:sg.indexOf(S._progSeg||'logros')}; }
+    if(mode==='enfoque'){ var el2=['entrenar','respiracion','estudio'].filter(function(k){ return !(S.hideEnf||{})[k]; }); return {list:el2, idx:el2.indexOf(enfTabCur())}; }
     if(mode==='registros'){ var rg=['reg','proj']; if(S.timerPlacement==='seguimiento') rg.push('timer'); var cv=projViewCur(); return {list:rg, idx:rg.indexOf(cv)}; }
     return null;
   }
@@ -38266,6 +38415,7 @@ syncNotifPermission();
     if(mode==='objetivos') return document.getElementById('objetivos-swipe-area');
     if(mode==='progreso') return document.getElementById('progreso-swipe-area');
     if(mode==='registros') return document.getElementById('proyectos-swipe-area');
+    if(mode==='enfoque') return document.getElementById('enf-swipe-area');
     if(mode==='calendarios') return document.getElementById((S.calendariosSubTab||'semanal')==='mensual' ? 'cal-days-viewport' : 'horario-scroll-wrap') || document.getElementById('calendarios-swipe-area');
     return null;
   }
@@ -38279,6 +38429,8 @@ syncNotifPermission();
       var n=planNeighbors(mode); S.period=n.list[goRight?n.idx-1:n.idx+1];
       var a=document.getElementById('objetivos-swipe-area'); if(a) a.innerHTML=renderObjetivosSwipeArea();
       setPeriodTabsActive();
+    } else if(mode==='enfoque'){
+      var en=planNeighbors(mode), ek=en.list[goRight?en.idx-1:en.idx+1]; if(ek) enfGo(ek);
     } else if(mode==='registros'){
       var rn=planNeighbors(mode); setProjView(rn.list[goRight?rn.idx-1:rn.idx+1]);
     } else if(mode==='progreso'){
@@ -38825,7 +38977,7 @@ proCapturePendingFromURL();
 // Aquí se compara APP_VERSION con version.json (siempre pedido sin caché).
 // Los datos viven en localStorage/Firebase, que NO se tocan al recargar.
 // IMPORTANTE: al publicar una versión nueva, cambiar el número aquí Y en version.json.
-var APP_VERSION = '2026.11.26.277';
+var APP_VERSION = '2026.11.26.281';
 function checkForUpdate(){
   fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
     .then(function(r){ return r.json(); })
