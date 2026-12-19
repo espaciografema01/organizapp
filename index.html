@@ -4005,7 +4005,7 @@ function getPlan(){
   // 1.5s (ver togglePremiumPreview). Sirve para probar la experiencia de
   // usuario Donante en tu propio dispositivo sin tener que pagar de verdad
   // ni usar una segunda cuenta — no afecta a otros usuarios ni es una compra.
-  if(isDevUser() && localStorage.getItem('og6-dev-premium-preview')==='1') return 'donante';
+  if(isDevUser() && !asUserOn() && localStorage.getItem('og6-dev-premium-preview')==='1') return 'donante';
   // BUGFIX: `userSubscription` nunca se declara en ningún lado de este
   // archivo — se espera que el wrapper nativo de Android (Play Billing) lo
   // inyecte como window.userSubscription tras verificar una compra real.
@@ -4232,12 +4232,12 @@ function openTabLockSheet(t){
     '<div style="margin:14px 0 4px;padding:12px 14px;background:var(--bg);border-radius:12px;font-size:13px;color:var(--ink);line-height:1.5;">'+(first ? 'Crea una tarea en <b>Hoy</b> (el botón +) y pasas al <b>nivel 1</b>.' : 'Vas en el <b>nivel '+lv+'</b>. Te faltan <b>'+falta+' XP</b>: completa tareas en Hoy.')+'</div>'+
     '<div style="display:flex;flex-direction:column;gap:8px;margin-top:14px;">'+
       '<button type="button" class="sbtn" onclick="removeOverlay(\'tab-lock\')">Entendido</button>'+
-      (tabAdOffered(t) && !first ? '<button type="button" class="cbtn" onclick="tabAdUnlock(\''+t+'\')">Desbloquear ahora con un anuncio</button>' : '')+
-      '<button type="button" class="st-link" onclick="tabsUnlockAll(true)">Desbloquear todo ahora</button></div></div>');
+      '<button type="button" class="st-link" onclick="tabsUnlockAsk()">Desbloquear todas las pestañas</button></div></div>');
 }
 // Desbloqueo anticipado de una pestaña viendo un anuncio (la suscripción las abre todas).
 // Si config/ads.features tiene «tab_<pestaña>», lo concede el servidor (como el resto de funciones); si no, queda solo en este dispositivo.
 function tabAdOffered(t){
+  return false; // Las pestañas no se desbloquean con anuncios ni con suscripción: avanzan por nivel o se abren todas a voluntad.
   try{
     if(adOffered('tab_'+t)) return true;
     return !!(Platform.isNative && Platform.ads.available() && currentUser && !isPremium() && ADS_CFG && ADS_CFG.enabled!==false && ADS_CFG.rewardedUnitId && !adFeatureCfg('tab_'+t));
@@ -4253,6 +4253,16 @@ async function tabAdUnlock(t){
     toast(TAB_GATE[t].name+' desbloqueado');
   }catch(e){ toast('No se pudo mostrar el anuncio. Inténtalo más tarde.'); }
   finally{ _adBusy = false; }
+}
+function tabsUnlockAsk(){
+  removeOverlay('tab-lock');
+  var old = document.getElementById('tabs-ask'); if(old) old.remove();
+  var box = document.createElement('div'); box.className='conf-box'; box.id='tabs-ask';
+  box.innerHTML = '<div class="conf-inner"><div class="serif" style="font-weight:700;font-size:17px;color:var(--ink);margin-bottom:10px;">Desbloquear todas las pestañas</div>'+
+    '<div style="font-size:13px;color:var(--ink-soft);line-height:1.6;margin-bottom:16px;">Puedes acceder de inmediato a todas las secciones, sin requisitos. Te sugerimos esperar a que se abran con tu nivel: toma poco tiempo y permite conocer las funciones de la app de manera gradual.<br><br>Puedes volver al desbloqueo por nivel cuando quieras desde Yo → Preferencias.</div>'+
+    '<button class="sbtn" style="width:100%;margin-bottom:8px;" onclick="document.getElementById(\'tabs-ask\').remove()">Esperar al desbloqueo por nivel</button>'+
+    '<button class="cbtn" style="width:100%;" onclick="document.getElementById(\'tabs-ask\').remove();tabsUnlockAll(true)">Desbloquear ahora</button></div>';
+  document.body.appendChild(box);
 }
 function tabsUnlockAll(on){
   S.tabsAll = !!on; saveState(); removeOverlay('tab-lock');
@@ -5628,7 +5638,7 @@ function renderEnergySimple(){
     if(cm){ modeName=cm.name; modeDesc='Modo personalizado activo.'; modeIcon=cm.icon||'bolt'; modeColor=cm.color||'var(--accent)'; }
   }
   var hayModoActivo = hiperfoco||(!!am);
-  var _chipRow = '<div style="display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:8px;padding:10px 12px;margin-bottom:16px;"><div style="flex:1;font-size:13px;font-weight:600;color:var(--ink);">Mostrar el botón de modo en el header</div><button type="button" class="tog" onclick="setModeChipHidden('+(S.hideModeChip?'false':'true')+')" style="background:'+(S.hideModeChip?'var(--muted-soft)':'var(--accent)')+';"><span class="tok" style="left:'+(S.hideModeChip?2:22)+'px;"></span></button></div>';
+  var _chipRow = '<div style="display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:8px;padding:10px 12px;margin-bottom:16px;"><div style="flex:1;font-size:13px;font-weight:600;color:var(--ink);">Mostrar el botón de modo en la parte superior</div><button type="button" class="tog" onclick="setModeChipHidden('+(S.hideModeChip?'false':'true')+')" style="background:'+(S.hideModeChip?'var(--muted-soft)':'var(--accent)')+';"><span class="tok" style="left:'+(S.hideModeChip?2:22)+'px;"></span></button></div>';
 
   html += '<div class="card" style="text-align:center;padding:22px 16px 18px;margin-bottom:16px;">'+
     '<div style="margin-bottom:10px;display:flex;justify-content:center;color:var(--accent-text);">'+modeIco(modeIcon,36,1.5)+'</div>'+
@@ -5798,8 +5808,8 @@ function openEnergySheet(){
         '</button>';
       }).join('')+
 
-      // Ocultar el botón del header
-      '<div style="border-top:1px solid var(--line-soft);margin-top:12px;padding-top:6px;"><button onclick="setModeChipHidden(true);document.getElementById(\'energy-sheet\').remove();" style="width:100%;background:none;border:none;padding:11px 2px;text-align:left;font-size:13px;font-weight:600;color:var(--ink-soft);cursor:pointer;font-family:Inter,sans-serif;">No mostrar este botón en el header <span style="display:block;font-size:11px;font-weight:500;color:var(--muted);margin-top:2px;">Sigue disponible en Yo → Modos de energía</span></button></div>'+
+      // Ocultar el botón superior
+      '<div style="border-top:1px solid var(--line-soft);margin-top:14px;padding-top:14px;"><button type="button" onclick="setModeChipHidden(true);document.getElementById(\'energy-sheet\').remove();" style="width:100%;background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:11px 12px;cursor:pointer;font-family:Inter,sans-serif;text-align:center;"><span style="display:block;font-size:14px;font-weight:700;color:var(--ink);">Ocultar este botón</span><span style="display:block;font-size:11px;font-weight:500;color:var(--muted);margin-top:2px;">Seguirá disponible en Yo → Modos de energía.</span></button></div>'+
       // Crear modo nuevo — al final del sheet también
       (canCreateMode
         ? '<div style="border-top:1px solid var(--line-soft);margin-top:8px;padding-top:14px;">'+
@@ -5814,7 +5824,7 @@ function openEnergySheet(){
   document.body.appendChild(sheet);
 }
 
-function setModeChipHidden(h){ S.hideModeChip = !!h; saveState(); try{ renderV2Header(); }catch(e){} try{ render(); }catch(e){} toast(h?'Botón de modo oculto. Vuelve a mostrarlo en Yo → Modos de energía':'Botón de modo visible en el header'); }
+function setModeChipHidden(h){ S.hideModeChip = !!h; saveState(); try{ renderV2Header(); }catch(e){} try{ render(); }catch(e){} toast(h?'Botón oculto. Seguirá disponible en Yo → Modos de energía.':'Botón de modo visible nuevamente'); }
 function deactivateCurMode(){
   if(S.activeMode && S.activeMode.id) toggleCustomMode(S.activeMode.id);
 }
@@ -6077,7 +6087,7 @@ function renderYoPlanScreen(){
     '<div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:'+(isDonante?0:14)+'px;">'+
       (isDonante?
         (S.simpleMode?'20 tareas/período (modo simplificado)':'Nivel '+getLevel(S.xp)+' · '+getDonanteLimit()+' tareas/período · sube con cada nivel hasta 32')+' · proyectos ilimitados · toda la personalización desbloqueada. ¡Gracias por apoyar la app!':
-       (S.simpleMode?'8 tareas/período (modo simplificado)':'Nivel '+getLevel(S.xp)+' · '+getFreeLimit()+' tareas/período · sube con cada nivel hasta 20')+' · 1 proyecto.')+
+       (S.simpleMode?'8 tareas/período (modo simplificado)':'Nivel '+getLevel(S.xp)+' · '+getFreeLimit()+' tareas/período · sube con cada nivel hasta 20')+' · 2 proyectos.')+
     '</div>'+
     (isDonante?
       // Ya tiene acceso completo: solo se le ofrece la opción de donar más,
@@ -6195,7 +6205,7 @@ function renderYoSimplificarScreen(){
     uso += row('Desactivar solo la racha','Mantiene niveles y XP, sin contador de racha.','toggleStreakDisabled()',!!S.streakDisabled);
     uso += row('Cita en cada nivel','Una cita de «Así habló Zaratustra» al subir de nivel.','S.zarOff=!S.zarOff;saveState();render()',!S.zarOff,{info:'zarlv',last:!(S.tabGate===true||S.tabsAll)});
     if(S.tabGate===true || S.tabsAll){
-      uso += row('Desbloquear todas las pestañas','Plan, Enfoque y Registros se abren por nivel; así las ves todas ya.','tabsUnlockAll(!S.tabsAll)',!!S.tabsAll,{info:'tabgate',last:true});
+      uso += row('Desbloquear todas las pestañas','Plan, Enfoque y Registros se abren por nivel; así las ves todas ya.','(S.tabsAll?tabsUnlockAll(false):tabsUnlockAsk())',!!S.tabsAll,{info:'tabgate',last:true});
     }
   }
   if(S.simpleMode){ uso = uso.replace(/border-bottom:1px solid var\(--line-soft\);(?![\s\S]*border-bottom)/,''); }
@@ -7367,11 +7377,11 @@ function pRoot(){
 // ══════════════════════════════════════════════════════════════════════════
 
 var PROJECT_COLORS = uniqColors(['#c97842','#3a7c8c','#5a7c4a','#a85a82','#d4a847','#2d8c70','#8e44ad','#c0392b'].concat(COLOR_EXTRA));
-var PROJECT_MAX = { free:1, donante:999 };
+var PROJECT_MAX = { free:2, donante:999 };
 
 // ── Límite de proyectos según plan ────────────────────────────────────────
 function maxProjects(){
-  var m = PROJECT_MAX[getPlan()] || 1;
+  var m = PROJECT_MAX[getPlan()] || 2;
   return (labOn() && m<5) ? 5 : m;
 }
 
@@ -7387,8 +7397,21 @@ var REG_TEMPLATES = {
   fuerza:  {label:'Fuerza',   labelHint:'Ejercicio (ej. Press de banca)', metrics:[{name:'Peso',unit:'kg',better:'high'},{name:'Repeticiones',unit:'reps',better:'high'}]},
   carrera: {label:'Carrera',  labelHint:'Actividad (opcional)',           metrics:[{name:'Distancia',unit:'km',better:'high'},{name:'Tiempo',unit:'min',better:'low'}]},
   escalada:{label:'Escalada', labelHint:'Lugar o tipo (opcional)',        metrics:[{name:'Bloques',unit:'bloques',better:'high'},{name:'Grado',unit:'V',better:'high'}]},
-  libre:   {label:'Libre',    labelHint:'Concepto (opcional)',            metrics:[]}
+  libre:   {label:'Libre',    labelHint:'Concepto (opcional)',            metrics:[]},
+  // Formas de medir (las que se ofrecen al crear una Marca)
+  m_peso:    {label:'Peso y repeticiones', labelHint:'Ejercicio (ej. Press de banca)', metrics:[{name:'Peso',unit:'kg',better:'high'},{name:'Repeticiones',unit:'reps',better:'high'}]},
+  m_tiempo:  {label:'Tiempo',              labelHint:'Prueba (ej. 5 km)',              metrics:[{name:'Tiempo',unit:'min',better:'low'}]},
+  m_cant:    {label:'Cantidad',            labelHint:'Qué cuentas (ej. Palabras nuevas)', metrics:[{name:'Cantidad',unit:'',better:'high'}]},
+  m_nivel:   {label:'Nivel o grado',       labelHint:'Qué mides (ej. Bloque máximo)',  metrics:[{name:'Nivel',unit:'',better:'high'}]}
 };
+// Carpetas sugeridas: puntos de partida opcionales, modificables y eliminables.
+var REG_SUGGESTED = [
+  {name:'Pesas',    tpl:'m_peso',   hint:'Ejercicio (ej. Press de banca)'},
+  {name:'Trote',    tpl:'m_tiempo', hint:'Distancia (ej. 5 km, 10 km, 5 km con lastre)'},
+  {name:'Escalada', tpl:'m_nivel',  hint:'Tipo (ej. Bloques, Vías)', metrics:[{name:'Cantidad',unit:'',better:'high'},{name:'Grado',unit:'V',better:'high'}]},
+  {name:'Dedos',    tpl:'m_peso',   hint:'Agarre y regleta (ej. Media garra 20 mm)', metrics:[{name:'Peso',unit:'kg',better:'high'},{name:'Tiempo de apoyo',unit:'s',better:'high'}]},
+  {name:'Idiomas',  tpl:'m_cant',   hint:'Qué cuentas (ej. Palabras nuevas)'}
+];
 var REG_MONTHS = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 function regListAll(){ return (S.registries||[]).filter(function(r){return !r.del && r.kind!=='cycle';}); }
 function regList(){ return regListAll().filter(function(r){return !r.hidden;}); }
@@ -7936,7 +7959,7 @@ function regEditorBodyHTML(){
   // Paso 1 (solo al crear): ¿qué quieres anotar? — tarjetas con explicación y ejemplo.
   var KIND_INFO = {
     finance:['Finanzas','Plata que entra y sale','Ej: sueldo, arriendo, compras'],
-    metrics:['Marcas','Números que quieres mejorar','Ej: kilos, kilómetros, tiempos'],
+    metrics:['Marcas','Lo que mides y quieres superar','Ej: pesas, tiempos de carrera, bloques, vocabulario'],
     habit:['Constancia','Sostener un hábito o pausar algo','Ej: meditar, o días sin fumar']
   };
   if(RE.isNew){
@@ -7964,12 +7987,16 @@ function regEditorBodyHTML(){
     html += rePzModeHTML(r);
   } else {
     if(RE.isNew){
-      html += mSecLabel('Atajo: empezar desde un ejemplo')+'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;">'+
-        Object.keys(REG_TEMPLATES).map(function(k){
-          return '<button type="button" onclick="reApplyTemplate(\''+k+'\')" style="padding:6px 12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink-soft);border-radius:12px;font-size:12px;font-weight:600;cursor:pointer;font-family:Inter,sans-serif;">'+REG_TEMPLATES[k].label+'</button>';
-        }).join('')+'</div>';
+      var _card=function(call,t,d){ return '<button type="button" onclick="'+call+'" style="text-align:left;padding:10px 12px;border:1.5px solid var(--line);background:var(--paper);border-radius:8px;cursor:pointer;font-family:Inter,sans-serif;"><b style="display:block;font-size:13px;color:var(--ink);">'+t+'</b><span style="display:block;font-size:11px;color:var(--muted);margin-top:2px;line-height:1.4;">'+d+'</span></button>'; };
+      html += mSecLabel('¿Cómo lo vas a medir?')+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">'+
+        _card("reApplyTemplate('m_peso')",'Peso y repeticiones','Pesas, agarres, regletas')+
+        _card("reApplyTemplate('m_tiempo')",'Tiempo','Mejor tiempo en una prueba')+
+        _card("reApplyTemplate('m_cant')",'Cantidad','Bloques, palabras, páginas')+
+        _card("reApplyTemplate('m_nivel')",'Nivel o grado','Grados, niveles, puntajes')+
+        '</div><div style="font-size:12px;color:var(--muted);margin:0 0 6px;">O parte desde una carpeta sugerida. Puedes cambiarla o borrarla después:</div>'+
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;">'+REG_SUGGESTED.map(function(x,n){ return '<button type="button" onclick="reApplySuggested('+n+')" style="padding:6px 12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink-soft);border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;font-family:Inter,sans-serif;">'+x.name+'</button>'; }).join('')+'</div>';
     }
-    html += mSecLabel('¿Qué vas a medir?','regmet')+'<div style="font-size:12px;color:var(--muted);line-height:1.5;margin:-4px 0 8px;">Cada medida es un número que anotas (ej. «Peso» en kg, «Distancia» en km).</div>'+((r.metrics||[]).length?'<div style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px;"><span style="flex:1;">Nombre</span><span style="width:62px;">Unidad</span><span style="width:18px;"></span></div>':'')+'<div id="re-metrics">';
+    html += mSecLabel('Medidas','regmet')+'<div style="font-size:12px;color:var(--muted);line-height:1.5;margin:-4px 0 8px;">Son los números que anotas cada vez. Puedes cambiarlos o agregar otros.</div>'+((r.metrics||[]).length?'<div style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px;"><span style="flex:1;">Nombre</span><span style="width:62px;">Unidad</span><span style="width:18px;"></span></div>':'')+'<div id="re-metrics">';
     (r.metrics||[]).forEach(function(m){
       html += '<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">'+
         '<input type="text" placeholder="Nombre" value="'+esc(m.name||'')+'" oninput="reSetMetric(\''+m.id+'\',\'name\',this.value)" style="flex:1;min-width:0;border:none;border-bottom:1.5px solid var(--line);background:transparent;font-size:13px;padding:6px 0;font-family:Inter,sans-serif;color:var(--ink);"/>'+
@@ -8172,6 +8199,13 @@ function reSetKind(k){
   RE.reg.kind = k;
   if(k==='finance'||k==='habit'){ RE.reg.metrics = []; }
   RE.reg.goals = []; RE.gd = null; RE.reg.recurring = []; RE.reg.budgets = [];
+  reRerender();
+}
+function reApplySuggested(n){
+  var x = REG_SUGGESTED[n]; if(!x) return; var t = REG_TEMPLATES[x.tpl];
+  RE.reg.metrics = (x.metrics||t.metrics).map(function(m){return {id:uid(), name:m.name, unit:m.unit, better:m.better};});
+  RE.reg.labelHint = x.hint||t.labelHint;
+  RE.reg.name = x.name;
   reRerender();
 }
 function reApplyTemplate(key){
@@ -10292,9 +10326,9 @@ function mRegistrySectionHTML(){
   if(!list.length) return '';
   var _idt = (M.task && M.task.clientRef) ? '<div style="display:flex;align-items:center;gap:10px;background:var(--bg);border-radius:8px;padding:9px 12px;margin-bottom:12px;"><div style="flex:1;font-size:13px;font-weight:600;color:var(--ink);">Mostrar el nombre del cliente en la tarea</div><button type="button" class="tog" onclick="M.task.idShow=(M.task.idShow===false);mRegRedraw()" style="background:'+(M.task.idShow!==false?'var(--accent)':'var(--muted-soft)')+';flex-shrink:0;"><span class="tok" style="left:'+(M.task.idShow!==false?22:2)+'px;"></span></button></div>' : '';
   if(!mSelRegs().length && !M.regOpen){
-    return '<div id="m-reg-sec">'+mSecLabel('Registro','regtask')+_idt+'<button type="button" onclick="M.regOpen=true;mRegRedraw()" style="width:100%;margin-bottom:18px;padding:12px;border:1.5px dashed var(--line);border-radius:12px;background:none;color:var(--accent-text);font-size:13px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">+ Conectar con un registro</button></div>';
+    return '<div id="m-reg-sec">'+mSecLabel('Anotar en un registro o marca','regtask')+_idt+'<button type="button" onclick="M.regOpen=true;mRegRedraw()" style="width:100%;margin-bottom:18px;padding:12px;border:1.5px dashed var(--line);border-radius:12px;background:none;color:var(--accent-text);font-size:13px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">+ Conectar con un registro</button></div>';
   }
-  return '<div id="m-reg-sec">'+mSecLabel('Registro','regtask')+_idt+
+  return '<div id="m-reg-sec">'+mSecLabel('Anotar en un registro o marca','regtask')+_idt+
     '<div id="m-reg-chips" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">'+mRegChipsInnerHTML()+'</div>'+
     '<div id="m-reg-peritem" style="margin-bottom:18px;">'+mRegPerItemHTML()+'</div>'+mPreRegHTML()+'</div>';
 }
@@ -14136,9 +14170,9 @@ function openActStart(){
   document.body.appendChild(ov); actStartDraw();
 }
 var ACT_ICO = {
-  trote:'<circle cx="15.8" cy="3.9" r="2.1" fill="currentColor" stroke="none"/><path d="M14.2 7.8L10.8 14.2"/><path d="M13.6 8.8L17.8 11.2L20.2 9.4"/><path d="M13 9.4L9 9.6L7 12.4"/><path d="M10.8 14.2L15.2 16.6L14.2 21.5"/><path d="M10.8 14.2L7.5 18.2L3.8 17.8"/>',
-  caminata:'<circle cx="12.5" cy="3.6" r="2.1" fill="currentColor" stroke="none"/><path d="M12.5 7.6L12.2 14"/><path d="M12.4 8.8L9.2 13.2"/><path d="M12.4 8.8L15.8 12.8"/><path d="M12.2 14L9 21.5"/><path d="M12.2 14L15.5 21.5"/>',
-  bici:'<circle cx="18.5" cy="17.5" r="3.5"/><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="15.2" cy="4.8" r="1.6" fill="currentColor" stroke="none"/><path d="M12 17.5V14l-3-3 4-3 2 3h2"/>',
+  trote:'<circle cx="13" cy="4" r="1.7" fill="currentColor"/><path d="M4 17l5 1 .75-1.5"/><path d="M15 21v-4l-4-3 1-6"/><path d="M7 12V9l5-1 3 3 3 1"/>',
+  caminata:'<circle cx="13" cy="4" r="1.7" fill="currentColor"/><path d="M7 21l3-4"/><path d="M16 21l-2-4-3-3 1-6"/><path d="M6 12l2-3 4-1 3 3 3 1"/>',
+  bici:'<circle cx="5" cy="18" r="3"/><circle cx="19" cy="18" r="3"/><circle cx="17" cy="5" r="1.6" fill="currentColor"/><path d="M12 19v-4l-3-3 5-4 2 3h3"/>',
   otro:'<path d="M3 12h4l3-8 4 16 3-8h4"/>'
 };
 function actAgo(ts){ var d = Math.round((Date.now()-ts)/86400000); return d<=0 ? 'hoy' : d===1 ? 'ayer' : 'hace '+d+' días'; }
@@ -20785,7 +20819,7 @@ function openTaskMenu(id, event){
   // Las tareas anuales no se pueden vincular: solo se vincula hacia un período superior y no hay uno por encima del año.
   var _lt=S.tasks.find(function(x){return x.id===id;});
   if(!_lt || _lt.period!=='año') main.push({label:'Vincular con otras tareas', icon:ico('link',15), action:"openLinkModal('"+id+"')"});
-  if(_lt && _lt.period!=='año' && (mAnyTargets(_lt) || (_lt.mLinks||[]).length)) main.push({label:'Registrar logros en metas', icon:ico('up',15), action:"openMetricLinkPicker('"+id+"')"});
+  if(false && _lt && _lt.period!=='año' && (mAnyTargets(_lt) || (_lt.mLinks||[]).length)) main.push({label:'Registrar logros en metas', icon:ico('up',15), action:"openMetricLinkPicker('"+id+"')"});
   if(isDay){
     var _mv=_by('moveTaskTo'), _dp=_by('duplicateTask');
     var _og=items.filter(function(i){ return i.action && (i.action.indexOf('startReorder')===0 || i.action.indexOf('enterSelectMode')===0); });
@@ -25042,7 +25076,7 @@ function enfHeroHTML(){
   var L = enfLayoutCur(); if(L==='c') return '';
   var _qb = 'flex:1;min-width:0;height:48px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;padding:0 2px;';
   var _qi = [];
-  if(!featureLocked('actividad')) ACT_TYPES.slice(0,3).forEach(function(y){ _qi.push('<button onclick="actStartType(\''+y.id+'\')" style="'+_qb+'"><span style="color:var(--accent-text);display:flex;">'+ico('target',16,1.8)+'</span><span>'+esc(y.name)+'</span></button>'); });
+  if(!featureLocked('actividad')) ACT_TYPES.slice(0,3).forEach(function(y){ _qi.push('<button onclick="actStartType(\''+y.id+'\')" style="'+_qb+'"><span style="color:var(--accent-text);display:flex;">'+tmIcon(ACT_ICO[y.id]||ACT_ICO.otro,18)+'</span><span>'+esc(y.name)+'</span></button>'); });
   _qi.push('<button onclick="openQuickCountdown()" style="'+_qb+'"><span style="color:var(--accent-text);display:flex;">'+ico('clock',16,1.8)+'</span><span>Cuenta atrás</span></button>');
   return '<div style="display:flex;gap:6px;margin-top:14px;">'+_qi.join('')+'</div>';
 }
@@ -28743,12 +28777,13 @@ var INFO_TIPS = {
   regrem:'Un aviso para que anotes tus gastos e ingresos: todos los días, una vez por semana o a fin de mes. Funciona mientras la app esté abierta o en segundo plano.',
 
   trainlink:'La tarea se marca sola cuando haces algo en Entrenar: cualquier cosa, una rutina o actividad concreta, o una categoría de rutinas (Calentamiento, Pliometría…). Cuenta lo hecho con el temporizador, con GPS, importado de Salud o «por mi cuenta». Puedes pedir varias cosas a la vez. Si borras el registro, la tarea se desmarca sola. Distinto de «Rutina», que agrega ejercicios a la propia tarea. Con una tarea de Cantidad, en vez de marcarse sola se suman distancia, tiempo o sesiones de Enfoque dentro del período de la tarea (por ejemplo, 100 km de trote al mes).',
-  optrot:'Para una tarea que cambia de foco, como «Avanzar proyecto: Leer papers», o que reparte varias actividades, como las apps de un idioma. Armas un banco de opciones y en cada ciclo se elige qué toca: tú, al azar o con rotación justa, que sortea pero favorece lo que lleva más tiempo sin salir. Puedes dejar programados los próximos ciclos.',
-  metrics:'Para una meta con varias cantidades, como 10 bloques rojos y 5 negros este mes. Otras tareas (por ejemplo «Escalar») le suman al completarse: te pregunta cuánto lograste y se anota. También puede sumar a la meta semestral o anual con el mismo nombre.',
+  optrot:'Para una tarea que cambia de foco, como «Avanzar proyecto: Desarrollar aplicación». Armas un banco de opciones y cada vez se elige qué toca. Puedes escoger que la opción se escoja siempre, con frecuencia normal o con frecuencia aumentada. «Cada vez» es cada día, semana o mes en que la tarea comienza de nuevo. Puedes dejar programados los próximos ciclos.',
+  srcpool:'Cada período, la tarea toma al azar títulos de tu lista «Próximo» (cine o lectura) en Colecciones y los deja como checklist. Al marcar uno, pasa a «Mi lista» como visto o leído. Sirve, por ejemplo, para una tarea «Ver una película» que elige cuál toca.',
+  metrics:'Para una meta con varias cantidades, como 10 capítulos y 5 informes este mes. Para que una tarea diaria o de un período menor les sume, ábrela y entra a Más ajustes → «Sumar a metas por tipo»; al completarla te preguntará cuánto lograste. Metas con el mismo nombre también suman a la semestral o anual.',
   winlimit:'Para cosas que no tienen un día fijo, como enviar un escrito. Indica desde cuándo se puede hacer y hasta cuándo. Verás cuánto falta en Plan y en Hoy, y te llegan recordatorios espaciados, sin horario.',
   overgoal:'Con esto activado puedes llevar más que la meta (por ejemplo 5 de 3). El exceso se queda anotado y, si la tarea está vinculada a una de Plan mayor, también le suma a esa. Al reiniciar el período eliges: partir de cero o partir con el exceso que sobró. El XP se da una sola vez, al llegar a la meta.',
   zarlv:'Al subir de nivel aparece una cita de «Así habló Zaratustra», de Friedrich Nietzsche, con su fuente. Apágalo cuando quieras; no afecta niveles ni XP.',
-  tabgate:'En cuentas nuevas, Plan, Enfoque y Registros se abren al subir de nivel (2, 3 y 4). Con este interruptor las abres todas de inmediato; si lo apagas, vuelve el desbloqueo por nivel sin perder nada. En el modo simplificado todo está abierto.',
+  tabgate:'En cuentas nuevas, Plan, Enfoque y Registros se abren al subir de nivel (1, 2 y 3). Con este interruptor las abres todas de inmediato, sin requisitos; sin embargo, se sugiere esperar para conocer las funciones de la app de forma gradual. Si lo apagas, vuelve el desbloqueo por nivel sin perder nada. En el modo simplificado todo está abierto.',
   goal:'Simple: se marca y listo. Cantidad: una meta numérica (ej. 8 vasos). Checklist: sub-pasos, con opción de que alcance con algunos. El temporizador se suma aparte y se puede combinar con un checklist.',
   plannotify:'Cuando avanzas una tarea de Hoy que está vinculada a un objetivo del Plan, aparece un aviso breve arriba con el avance (y más largo si lo completas). Se cierra solo; con "Ver" vas a Objetivos.',
   cltimer:'Toca el reloj de un ítem para darle su propia rutina o una cuenta regresiva (por ejemplo 25 min). En Hoy verás un botón de play junto al ítem; al terminar, el ítem se marca solo. Puedes ponerla en uno o en varios ítems; con el play general de la tarea eliges cuáles reproducir, una o varias seguidas.',
@@ -28848,12 +28883,16 @@ function mCatChipsInnerHTML(){
   html += '<button type="button" onclick="openNewCategoryFromModal()" style="padding:5px 11px;border:1.5px dashed var(--line);background:transparent;color:var(--muted);border-radius:12px;font-size:11px;font-weight:600;cursor:pointer;font-family:Inter,sans-serif;">+ Nueva</button>';
   return html;
 }
-function mGoalType(){ return M.hasQty?'qty':M.hasCL?'cl':'simple'; }
+function mGoalType(){ return (M.task && M.task.period!=='dia' && M.task.metricsOn) ? 'metrics' : (M.hasQty?'qty':M.hasCL?'cl':'simple'); }
 function mSetGoalType(type){
   M._quiet = true;
   try{
     var cur = mGoalType();
-    if(cur!==type){
+    if(cur==='metrics' && type!=='metrics'){ M.task.metricsOn = false; cur = mGoalType(); }
+    if(type==='metrics'){
+      if(cur==='qty') mToggleQty(); else if(cur==='cl') mToggleCLSection();
+      var _t = M.task; _t.metricsOn = true; if(!(_t.metrics&&_t.metrics.length)) _t.metrics=[{id:uid(),name:'',goal:5}];
+    } else if(cur!==type){
       if(type==='simple'){
         if(cur==='qty') mToggleQty(); else if(cur==='cl') mToggleCLSection();
       } else if(type==='qty') mToggleQty();
@@ -28863,6 +28902,7 @@ function mSetGoalType(type){
   mRefreshPerItem();
   try{ if(M.task.trainLink && (M.hasQty||M.hasCL)) delete M.task.trainLink; if(M.task.trainSum && !M.hasQty) delete M.task.trainSum; mTrainRefresh(); }catch(e){}
   try{ var _oa=document.getElementById('m-over-area'); if(_oa) _oa.style.display = (M.hasQty||M.hasCL)?'block':'none'; }catch(e){}
+  try{ var _ma=document.getElementById('m-met-area'); if(_ma){ _ma.style.display = M.task.metricsOn?'block':'none'; if(M.task.metricsOn) _ma.innerHTML = mMetricsHTML(); } }catch(e){}
   mRefreshSeg('m-goal-seg', mGoalType()); // si el checklist fue rechazado (tarea con avance vinculado), la barra vuelve a lo real
 }
 function mSetWhen(mode){
@@ -28879,17 +28919,29 @@ function mRowVals(){
   var rep = (M.repeatEvery|0)>0 ? ('Cada '+(M.repeatEvery>1?M.repeatEvery+' ':'')+({d:M.repeatEvery>1?'días':'día',w:M.repeatEvery>1?'semanas':'semana',m:M.repeatEvery>1?'meses':'mes'}[M.repeatUnit||'d'])) : 'No se repite';
   var hr = M.hora ? (mHoraTo12(M.hora)+' – '+mHoraTo12(mAddMins(M.hora, M.duracion||60))+((M.notif&&M.notif.on)?' · con aviso':'')) : 'Sin hora';
   var meta = M.hasCL ? ('Checklist'+((M.checklist||[]).length?' · '+(M.checklist||[]).length+' ítems':'')) : (M.hasQty ? ('Cantidad · '+M.qty) : 'Simple');
-  var more = []; if(M.hasTimer) more.push('rutina'); if(appsOf(M.task).length) more.push('app'); if(M.registryId) more.push('registro');
-  return {rep:rep, hora:hr, cat:mCatName()||'Sin categoría', meta:meta, more:more.length?more.join(' · '):'rutina, app, registro', moreOn:more.length>0};
+  var _t = M.task, _per = _t && _t.period!=='dia', _u = _per ? PLAN_UNIT[_t.period] : null;
+  if(_per && _t.metricsOn) meta = 'Por tipo · '+((_t.metrics||[]).length)+(((_t.metrics||[]).length)===1?' meta':' metas');
+  var more = []; if(!_per && M.hasTimer) more.push('rutina'); if(appsOf(M.task).length) more.push('app'); if(M.registryId) more.push('registro');
+  if(_per){ if(_t.optsOn) more.push('opciones'); if(_t.srcOn) more.push('sorteo'); if(_t.colId) more.push('colección'); if(_t.projRef) more.push('proyecto'); }
+  var prep = !_u ? '' : (_t.planOnce ? 'Solo este '+_u[0] : ((_t.planEvery|0)>1 ? 'Cada '+_t.planEvery+' '+_u[1] : 'Cada '+_u[0]));
+  var win = (_t && _t.win && _t.win.due) ? 'Hasta el '+_t.win.due.split('-').reverse().join('-') : 'Sin fecha límite';
+  return {rep:rep, hora:hr, cat:mCatName()||'Sin categoría', meta:meta, prep:prep, win:win, more:more.length?more.join(' · '):(_per?'opciones rotativas, registro, colección…':'rutina, app, registro'), moreOn:more.length>0};
 }
 function mRowsHTML(){
   var v = mRowVals();
   var row = function(k,l,val,on,last){ return '<button type="button" onclick="mSub(\''+k+'\')" style="display:flex;align-items:center;gap:12px;width:100%;height:56px;background:none;border:none;'+(last?'':'border-bottom:1px solid var(--line-soft);')+'padding:0;cursor:pointer;font-family:Inter,sans-serif;text-align:left;"><span style="font-size:15px;font-weight:500;color:var(--ink);">'+l+'</span><span style="margin-left:auto;font-size:14px;color:'+(on?'var(--accent-text)':'var(--muted)')+';font-weight:'+(on?'700':'500')+';min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(val)+'</span><span style="color:var(--muted);font-size:18px;">›</span></button>'; };
   var rows = [];
+  if(M.task && M.task.period!=='dia'){
+    var _tp = M.task;
+    if(PLAN_UNIT[_tp.period] && _tp.period!=='semana') rows.push(['prep','Repetición',v.prep,!!(_tp.planOnce||(_tp.planEvery|0)>1)]);
+    rows.push(['goal','Meta',v.meta,M.hasQty||M.hasCL||!!_tp.metricsOn]);
+    rows.push(['win','Fecha límite',v.win,!!(_tp.win&&_tp.win.due)]);
+  } else {
   if(M.hasDate) rows.push(['rep','Repetir',v.rep,(M.repeatEvery|0)>0]);
   rows.push(['hora','Horario y aviso',v.hora,!!M.hora]);
   rows.push(['cat','Categoría',v.cat,!!M.categoryId]);
   rows.push(['goal','Meta',v.meta,M.hasQty||M.hasCL]);
+  }
   return '<div style="border:1.5px solid var(--line);border-radius:16px;background:var(--paper);padding:0 16px;">'+rows.map(function(r,i){ return row(r[0],r[1],r[2],r[3],i===rows.length-1); }).join('')+'</div>'+
     '<div style="border:1.5px solid '+(v.moreOn?'var(--accent)':'var(--line)')+';border-radius:16px;background:'+(v.moreOn?'var(--accent-bg)':'var(--paper)')+';padding:0 16px;margin-top:10px;">'+row('more','Más ajustes',v.more,v.moreOn,true)+'</div>';
 }
@@ -28897,7 +28949,8 @@ function mRowsRefresh(){ var e=document.getElementById('m-rows'); if(e) e.innerH
 function mSubCatHTML(){ return '<div id="m-cat-chips" style="display:flex;flex-wrap:wrap;gap:8px;">'+mCatChipsInnerHTML()+'</div>'; }
 function mSubGoalHTML(){ var showFreshCL = !!M._fresh; return '' + 
     mSecLabel('Tipo de meta','goal')+
-    mSegHTML('m-goal-seg',[['simple','Simple'],['qty','Cantidad'],['cl','Checklist']], mGoalType(), 'mSetGoalType')+
+    mSegHTML('m-goal-seg',[['simple','Simple'],['qty','Cantidad'],['cl','Checklist']].concat([]), mGoalType(), 'mSetGoalType')+
+    (M.task.period!=='dia'?'<div id="m-met-area" style="display:'+(M.task.metricsOn?'block':'none')+';margin-top:12px;">'+(M.task.metricsOn?mMetricsHTML():'')+'</div>':'')+
     '<div id="m-qty-area" style="display:'+(M.hasQty?'block':'none')+';margin-top:12px;">'+
       '<div style="display:flex;align-items:center;">'+
         '<span style="font-size:12px;color:var(--muted);flex:1;">Meta total</span>'+
@@ -29020,12 +29073,27 @@ function mSubMoreHTML(){
     sk: mSkillsSectionHTML(),
     train: mTrainSectionHTML()
   };
-  var tiles = [
+  var _isPer = t.period!=='dia';
+  if(_isPer){ delete panels.timer; panels.opts = mOptsHTML(); panels.src = mSrcHTML(); }
+  var _saved = S.tasks.some(function(x){return x.id===t.id;}), _nl = (t.mLinks||[]).length;
+  if(false){
+    panels.mlink = '<div style="font-size:13px;font-weight:600;color:var(--ink);margin-bottom:6px;">Sumar a metas por tipo</div>'+
+      '<div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:12px;">Al completar esta tarea te preguntaremos cuánto lograste y se sumará a las metas por tipo que elijas, en objetivos de un período mayor (semana, mes, semestre o año).</div>'+
+      (_saved ? '<button type="button" class="cbtn" style="width:100%;" onclick="openMetricLinkPicker(\''+t.id+'\')">'+(_nl?'Cambiar metas elegidas ('+_nl+')':'Elegir metas')+'</button>'
+              : '<div style="font-size:12px;color:var(--muted);line-height:1.5;">Guarda la tarea y vuelve a abrir este ajuste para elegir las metas.</div>');
+  }
+  var tiles = _isPer ? [
+    ['opts','Opciones rotativas', t.optsOn?((t.opts||[]).filter(function(o){return (o.name||'').trim();}).length+' opciones'):'Apagadas', !!t.optsOn],
+    ['src','Sortear desde Colecciones', t.srcOn?'Activo':'Apagado', !!t.srcOn],
+    ['app','App o enlace', apps?(apps+(apps===1?' app':' apps')):'Ninguno', apps>0],
+    ['train','Desde Enfoque', trainTaskOn(t)?trainTaskSummary(t):'Apagado', trainTaskOn(t)]
+  ] : [
     ['timer','Rutina', M.hasTimer?'Activa':'Apagada', M.hasTimer],
     ['app','App o enlace', apps?(apps+(apps===1?' app':' apps')):'Ninguno', apps>0],
     ['train','Desde Enfoque', trainTaskOn(t)?trainTaskSummary(t):'Apagado', trainTaskOn(t)]
   ];
-  if(panels.fin) tiles.push(['fin','Finanzas', regs.length?('Registro: '+regs.map(function(r){return r.name;}).join(', ')):'Ninguno', regs.length>0]);
+  if(panels.mlink) tiles.push(['mlink','Sumar a metas por tipo', _nl?(_nl+(_nl===1?' meta':' metas')):'Ninguna', _nl>0]);
+  if(panels.fin) tiles.push(['fin','Registro o marca', regs.length?regs.map(function(r){return r.name;}).join(', '):'Ninguno', regs.length>0]);
   if(panels.sk) tiles.push(['sk','Habilidades', skN?(skN+(skN===1?' habilidad':' habilidades')):'Ninguna', skN>0]);
   if(panels.col) tiles.push(['col','Colección', colOn?'Vinculada':'Ninguna', colOn]);
   if(panels.proj){ var _pr = projRefInfo(t); tiles.push(['proj','Proyecto', _pr?_pr.label:'Ninguno', !!_pr]); }
@@ -29039,8 +29107,8 @@ function mSubMoreHTML(){
 }
 function mSub(kind){
   removeOverlay('task-sub');
-  var T = {rep:'Repetir', hora:'Horario y aviso', cat:'Categoría', goal:'Meta', more:'Más ajustes'};
-  var body = kind==='rep' ? mRepeatAreaHTML() : kind==='hora' ? mSubHoraHTML() : kind==='cat' ? mSubCatHTML() : kind==='goal' ? mSubGoalHTML() : mSubMoreHTML();
+  var T = {rep:'Repetir', hora:'Horario y aviso', cat:'Categoría', goal:'Meta', more:'Más ajustes', prep:'Repetición', win:'Fecha límite'};
+  var body = kind==='prep' ? mPlanRepeatHTML() : kind==='win' ? mWinHTML() : kind==='rep' ? mRepeatAreaHTML() : kind==='hora' ? mSubHoraHTML() : kind==='cat' ? mSubCatHTML() : kind==='goal' ? mSubGoalHTML() : mSubMoreHTML();
   var ov = document.createElement('div'); ov.className='overlay'; ov.id='task-sub'; ov.style.zIndex = 650;
   ov.addEventListener('click',function(e){ if(e.target===ov) mSubClose(); });
   ov.innerHTML = '<div class="sheet" style="padding-top:0;padding-bottom:0;">'+
@@ -29073,7 +29141,7 @@ function taskModalDayHTML(showFreshCL){
     mSecLabel('Cuándo','when')+
     mSegHTML('m-when-seg',[['weekly','Cada semana'],['week','Solo esta semana'],['date','Con fecha']], when, 'mSetWhen')+
     '<div id="m-date-area" style="display:'+(M.hasDate?'block':'none')+';margin-top:12px;">'+
-      dateFieldHTML('m-date-input', M.task.date||'', true, true)+
+      dateFieldHTML('m-date-input', M.task.date||'', true, false)+
     '</div>'+
     '<div id="m-rows" style="margin-top:16px;">'+mRowsHTML()+'</div>'+
     '<div style="margin-top:16px;">'+mOptsHTML()+mSrcHTML()+'</div>';
@@ -29550,57 +29618,8 @@ function showTaskModal(){
     '<input id="m-name" class="finp" value="'+esc(t.text)+'" placeholder="Nombre de la tarea..."/>'+
     (M.isNew?'<button onclick="fillGenericTask()" style="background:none;border:1.5px dashed var(--line);border-radius:8px;width:100%;padding:8px;color:var(--muted);font-size:12px;cursor:pointer;font-family:Inter,sans-serif;margin:-6px 0 12px;display:flex;align-items:center;justify-content:center;gap:6px;">🎲 Generar tarea genérica</button>':'')+
     mColorRowHTML()+
-    // Cantidad — visible fuera de "Más opciones" por ser de uso frecuente,
-    // justo debajo de Tarea crucial. Sin box oscuro, igual que Tarea crucial.
-    '<div class="frow" style="margin:2px 0 14px;">'+
-      '<span style="font-size:13px;font-weight:600;color:var(--ink);">Definir cantidad específica</span>'+
-      '<button class="tog" id="m-qty-tog" onclick="mToggleQty()" style="background:'+(M.hasQty?'var(--accent)':'var(--muted-soft)')+';">'+
-        '<span class="tok" style="left:'+(M.hasQty?22:2)+'px;"></span>'+
-      '</button>'+
-    '</div>'+
-    '<div id="m-qty-area" style="display:'+(M.hasQty?'block':'none')+';margin:-6px 0 14px;">'+
-      '<div style="display:flex;align-items:center;">'+
-        '<span style="font-size:12px;color:var(--muted);flex:1;">Meta total</span>'+
-        '<div style="display:flex;align-items:center;gap:10px;">'+
-          '<button class="qb" onclick="mChangeQty(-1)">−</button>'+
-          '<input id="m-qty-val" type="number" inputmode="numeric" min="2" max="999" value="'+M.qty+'" onchange="mSetQtyDirect(this.value)" style="font-size:16px;font-weight:700;width:44px;text-align:center;border:none;border-bottom:1.5px solid var(--line);background:transparent;font-family:Inter,sans-serif;color:var(--ink);"/>'+
-          '<button class="qb" onclick="mChangeQty(1)">+</button>'+
-        '</div>'+
-      '</div>'+
-      '<div style="font-size:11px;color:var(--muted);margin-top:8px;line-height:1.5;">Toca el número para escribirlo directo, o usa −/+.</div>'+
-    '</div>'+
-    mPlanRepeatHTML()+mMetricsHTML()+mWinHTML()+mOptsHTML()+mSrcHTML()+
-    // ── Más opciones (colapsable, solo tareas diarias): Horario + Fecha +
-    // Checklist van todas dentro de un mismo box oscuro (una sola fsec);
-    // Categoría queda en su propio box separado porque es de otra naturaleza.
-    // Se usan con menos frecuencia que nombre/crucial/cantidad — ocultarlas
-    // por defecto hace que agregar una tarea simple sea más rápido y menos
-    // denso. Se auto-expanden si la tarea ya las tenía activas al editar.
-      // Pedido: las tareas de semana/mes/semestre/año antes no tenían NADA
-      // de esto — ni siquiera checklist. Acá se agrega solo el checklist
-      // (hora/fecha/categoría siguen siendo exclusivos de tareas diarias,
-      // que es lo único que se pidió cambiar).
-      '<button type="button" onclick="mToggleMore()" style="width:100%;display:flex;align-items:center;gap:6px;background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:11px 14px;cursor:pointer;font-family:Inter,sans-serif;margin:4px 0 10px;">'+
-        '<span style="font-size:13px;font-weight:700;color:var(--ink);flex:1;text-align:left;">Checklist interno'+(M.hasCL&&!M.moreOpen?' · en uso':'')+'</span>'+
-        '<span id="m-more-chev" style="font-size:20px;color:var(--accent-text);font-weight:700;line-height:.6;transition:transform .2s;transform:'+(M.moreOpen?'rotate(180deg)':'none')+';">▾</span>'+
-      '</button>'+
-      '<div id="m-more-area" style="display:'+(M.moreOpen?'block':'none')+';">'+
-      '<div class="fsec">'+
-        '<div class="frow" style="margin-bottom:'+(M.hasCL?12:0)+'px;">'+
-          '<span style="font-size:13px;font-weight:600;color:var(--ink);">Activar checklist</span>'+
-          '<button class="tog" id="m-cl-tog" onclick="mToggleCLSection()" style="background:'+(M.hasCL?'var(--accent)':'var(--muted-soft)')+';">'+
-            '<span class="tok" style="left:'+(M.hasCL?22:2)+'px;"></span>'+
-          '</button>'+
-        '</div>'+
-        '<div id="m-cl-area" style="display:'+(M.hasCL?'block':'none')+';">'+
-          clRuleAreaHTML()+
-        (showFreshCL?clFreshAreaExtrasHTML():'')+
-          '<div id="m-cl-items">'+clItemsHTML()+'</div>'+
-          '<div id="m-cl-addrow">'+clAddButtonHTML()+'</div>'+
-        '</div>'+
-      '</div>'+
-      '</div>'
-    ))+(isDay?'':'<div class="fsec" style="margin-top:12px;">'+mTrainSectionHTML()+'</div>'+mRegistrySectionHTML()+mColSectionHTML()+mProjSectionHTML())+
+    '<div id="m-rows" style="margin-top:14px;">'+mRowsHTML()+'</div>'
+    ))+
     '<div style="height:18px;"></div></div>'+
     '<div class="stk-bar" style="position:sticky;bottom:0;z-index:20;background:var(--paper);display:flex;gap:8px;padding:12px 0 calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line-soft);">'+
       '<button class="sbtn" onclick="mSave()">'+(M.isNew?'Crear':'Guardar')+'</button>'+
@@ -30284,16 +30303,17 @@ function mLinkToggle(srcId,tid,mid){
   var src=S.tasks.find(function(x){return x.id===srcId;}); if(!src) return;
   var L=(src.mLinks||[]).slice(), i=L.findIndex(function(l){return l.tid===tid&&l.mid===mid;});
   if(i>=0) L.splice(i,1); else L.push({tid:tid,mid:mid});
+  try{ if(typeof M!=='undefined' && M && M.task && M.task.id===srcId) M.task.mLinks=L; }catch(e){}
   S.tasks=S.tasks.map(function(x){ return x.id===srcId?Object.assign({},x,{mLinks:L}):x; });
   saveState(); mLinkPaint(srcId);
 }
 // Editor de metas por tipo (objetivos del Plan)
 function mMetricsHTML(){
   var t=M.task; if(!t||t.period==='dia') return '';
-  var on=!!t.metricsOn, ms=t.metrics||[];
-  return '<div id="m-met" style="margin:2px 0 16px;"><div class="frow" style="margin-bottom:'+(on?10:0)+'px;"><span style="font-size:13px;font-weight:600;color:var(--ink);display:flex;align-items:center;">Metas por tipo'+infoBtn('metrics')+'</span>'+
+  var on=!!t.metricsOn, ms=t.metrics||[], inner=!!document.getElementById('m-goal-seg');
+  return '<div id="m-met" style="margin:2px 0 '+(inner?0:16)+'px;">'+(inner?'<div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:10px;">Varias cantidades dentro de una misma meta, por ejemplo 10 capítulos y 5 informes. Otras tareas pueden sumarles (en su editor: Más ajustes → Sumar a metas por tipo).</div>':'')+'<div class="frow" style="display:'+(inner?'none':'flex')+';margin-bottom:'+(on?10:0)+'px;"><span style="font-size:13px;font-weight:600;color:var(--ink);display:flex;align-items:center;">Metas por tipo'+infoBtn('metrics')+'</span>'+
     '<button type="button" class="tog" onclick="mMetToggle()" style="background:'+(on?'var(--accent)':'var(--muted-soft)')+';"><span class="tok" style="left:'+(on?22:2)+'px;"></span></button></div>'+
-    (on?(ms.map(function(m,i){ return '<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;"><input class="finp" value="'+esc(m.name)+'" placeholder="Ej: Bloques rojos" oninput="mMetName('+i+',this.value)" style="flex:1;min-width:0;margin:0;"/>'+
+    (on?(ms.map(function(m,i){ return '<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;"><input class="finp" value="'+esc(m.name)+'" placeholder="Ej.: Capítulos" oninput="mMetName('+i+',this.value)" style="flex:1;min-width:0;margin:0;"/>'+
         '<input class="finp" type="number" inputmode="numeric" min="1" value="'+m.goal+'" onchange="mMetGoal('+i+',this.value)" style="width:70px;margin:0;text-align:center;"/>'+
         '<button type="button" onclick="mMetDel('+i+')" aria-label="Quitar" style="background:none;border:none;font-size:22px;color:var(--muted);cursor:pointer;width:32px;">×</button></div>'; }).join('')+
       '<button type="button" class="cbtn" onclick="mMetAdd()" style="width:100%;margin-bottom:12px;">+ Agregar meta</button>'+
@@ -30304,7 +30324,7 @@ function mMetricsHTML(){
 function mMetRedraw(){ var b=document.getElementById('m-met'); if(b){ var tmp=document.createElement('div'); tmp.innerHTML=mMetricsHTML(); if(tmp.firstChild) b.parentNode.replaceChild(tmp.firstChild,b); } }
 function mMetToggle(){ var t=M.task; t.metricsOn=!t.metricsOn; if(t.metricsOn && !(t.metrics&&t.metrics.length)) t.metrics=[{id:uid(),name:'',goal:5}]; mMetRedraw(); playSound('toggle'); }
 function mMetAdd(){ M.task.metrics.push({id:uid(),name:'',goal:5}); mMetRedraw(); }
-function mMetDel(i){ M.task.metrics.splice(i,1); if(!M.task.metrics.length) M.task.metricsOn=false; mMetRedraw(); }
+function mMetDel(i){ M.task.metrics.splice(i,1); if(!M.task.metrics.length){ M.task.metricsOn=false; try{ mSetGoalType('simple'); return; }catch(e){} } mMetRedraw(); }
 function mMetName(i,v){ M.task.metrics[i].name=v; }
 function mMetGoal(i,v){ M.task.metrics[i].goal=Math.max(1,Math.min(99999,parseInt(v,10)||1)); }
 function mSetCarryM(v){ M.task.carry = v==='carry'?true:(v==='ask'?'ask':false); mRefreshSeg('m-carry-seg-m', v); }
@@ -30393,12 +30413,12 @@ function mSrcHTML(){
   var on=!!t.srcOn, src=t.src||{g:'cine',sub:'',k:1};
   var chip=function(a,txt,call){ return '<button type="button" onclick="'+call+'" style="padding:6px 12px;border:1.5px solid '+(a?'var(--accent)':'var(--line)')+';background:'+(a?'var(--accent-bg)':'transparent')+';color:'+(a?'var(--accent-text)':'var(--ink-soft)')+';border-radius:6px;font-size:12px;font-weight:'+(a?800:600)+';cursor:pointer;font-family:Inter,sans-serif;">'+txt+'</button>'; };
   var subs = src.g==='cine' ? COL_CINE : COL_SUBS;
-  return '<div id="m-src" style="margin:2px 0 16px;"><div class="frow" style="margin-bottom:'+(on?10:0)+'px;"><span style="font-size:13px;font-weight:600;color:var(--ink);">Tomar de Próximo</span>'+
+  return '<div id="m-src" style="margin:2px 0 16px;"><div class="frow" style="margin-bottom:'+(on?10:0)+'px;"><span style="font-size:13px;font-weight:600;color:var(--ink);display:inline-flex;align-items:center;">Sortear desde Colecciones'+infoBtn('srcpool')+'</span>'+
     '<button type="button" class="tog" onclick="mSrcToggle()" style="background:'+(on?'var(--accent)':'var(--muted-soft)')+';"><span class="tok" style="left:'+(on?22:2)+'px;"></span></button></div>'+
     (on?'<div style="display:flex;gap:6px;margin-bottom:8px;">'+chip(src.g==='cine','Cine',"mSrcSet('g','cine')")+chip(src.g==='lectura','Lectura',"mSrcSet('g','lectura')")+'</div>'+
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">'+chip(!src.sub,'Todo',"mSrcSet('sub','')")+subs.map(function(x){ return chip(src.sub===x[0],x[1],"mSrcSet('sub','"+x[0]+"')"); }).join('')+'</div>'+
-      '<div class="frow"><span style="font-size:13px;color:var(--ink);">Cuántos por ciclo</span><div style="display:flex;align-items:center;gap:10px;"><button type="button" class="qb" onclick="mSrcK(-1)">−</button><b style="min-width:20px;text-align:center;">'+(src.k||1)+'</b><button type="button" class="qb" onclick="mSrcK(1)">+</button></div></div>'+
-      '<div style="font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5;">Hay '+srcCount(src)+' en tu lista Próximo. Cada ciclo se sortean otros; marca uno por uno y pasan a Mi lista.</div>':'')+'</div>';
+      '<div class="frow"><span style="font-size:13px;color:var(--ink);">¿Cuántos títulos sortear cada vez?</span><div style="display:flex;align-items:center;gap:10px;"><button type="button" class="qb" onclick="mSrcK(-1)">−</button><b style="min-width:20px;text-align:center;">'+(src.k||1)+'</b><button type="button" class="qb" onclick="mSrcK(1)">+</button></div></div>'+
+      '<div style="font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5;">Hay '+srcCount(src)+' en tu lista Próximo. Cada vez se sortean otros; marca uno por uno y pasan a Mi lista.</div>':'')+'</div>';
 }
 function mSrcRedraw(){ var b=document.getElementById('m-src'); if(b){ var tmp=document.createElement('div'); tmp.innerHTML=mSrcHTML(); if(tmp.firstChild) b.parentNode.replaceChild(tmp.firstChild,b); } }
 function mSrcToggle(){ var t=M.task; t.srcOn=!t.srcOn; if(t.srcOn){ if(!t.src) t.src={g:'cine',sub:'',k:1}; if(t.optsOn){ t.optsOn=false; mOptRedraw(); } } mSrcRedraw(); playSound('toggle'); }
@@ -30505,8 +30525,8 @@ function optQPaint(){
     h+='<div style="padding:10px 0;border-bottom:1px solid var(--line-soft);"><div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px;">'+(i===0?'Próxima '+per:(i+1)+'.ª '+per+' desde ahora')+'</div>'+
       t.opts.filter(function(o){return o.name.trim();}).map(function(o){ var on=sel.indexOf(o.id)>=0; return '<button type="button" onclick="optQTog('+i+',\''+o.id+'\')" style="padding:7px 10px;margin:0 6px 6px 0;border-radius:8px;border:1.5px solid '+(on?'var(--accent)':'var(--line)')+';background:'+(on?'var(--accent-bg)':'var(--paper)')+';color:'+(on?'var(--accent-text)':'var(--muted)')+';font-size:12px;font-weight:600;cursor:pointer;font-family:Inter,sans-serif;">'+esc(o.name)+'</button>'; }).join('')+'</div>';
   }
-  sh.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><span class="serif" style="font-weight:700;font-size:20px;">Próximos ciclos</span><button aria-label="Cerrar" onclick="removeOverlay(\'optq\')" style="background:none;border:none;font-size:24px;color:var(--muted);cursor:pointer;line-height:1;">×</button></div>'+
-    '<div style="font-size:12px;color:var(--muted);margin-bottom:6px;line-height:1.5;">Lo que dejes elegido se usa tal cual. Los ciclos sin programar siguen la regla de la tarea.</div>'+h+
+  sh.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;"><span class="serif" style="font-weight:700;font-size:20px;">Próximas veces</span><button aria-label="Cerrar" onclick="removeOverlay(\'optq\')" style="background:none;border:none;font-size:24px;color:var(--muted);cursor:pointer;line-height:1;">×</button></div>'+
+    '<div style="font-size:12px;color:var(--muted);margin-bottom:6px;line-height:1.5;">Lo que dejes elegido se usa tal cual. Lo que no programes se elige según el método de la tarea.</div>'+h+
     '<button class="sbtn" style="width:100%;margin-top:14px;" onclick="removeOverlay(\'optq\')">Listo</button>';
 }
 function optQTog(i,id){
@@ -30518,18 +30538,22 @@ function optQTog(i,id){
 // Editor
 function mOptsHTML(){
   var t=M.task; if(!t) return '';
-  var on=!!t.optsOn, os=t.opts||[], mode=t.optMode||'ask';
+  var on=!!t.optsOn, os=t.opts||[], mode=t.optMode||'ask', freq=(mode!=='ask');
+  var hasFixed=(t.opts||[]).some(function(o){return o.fixed;});
   return '<div id="m-opts" style="margin:2px 0 16px;"><div class="frow" style="margin-bottom:'+(on?10:0)+'px;"><span style="font-size:13px;font-weight:600;color:var(--ink);display:flex;align-items:center;">Opciones rotativas'+infoBtn('optrot')+'</span>'+
     '<button type="button" class="tog" onclick="mOptToggle()" style="background:'+(on?'var(--accent)':'var(--muted-soft)')+';"><span class="tok" style="left:'+(on?22:2)+'px;"></span></button></div>'+
-    (on?(os.map(function(o,i){ return '<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;"><input class="finp" value="'+esc(o.name)+'" placeholder="Ej: Leer papers" oninput="mOptName('+i+',this.value)" style="flex:1;min-width:0;margin:0;"/>'+
+    (on?('<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">¿Quién elige qué toca?</div>'+
+      mSegHTML('m-opt-mode',[['ask','Yo elijo'],['random','Al azar'],['rotate','Rotación justa']],mode,'mOptMode')+
+      '<div style="font-size:11px;color:var(--muted);line-height:1.5;margin:6px 0 14px;">'+({ask:'Tú eliges las opciones cada vez que la tarea comienza de nuevo.',random:'La app sortea. Cada opción tiene una frecuencia: Normal, Alta, Muy alta o Siempre.',rotate:'La app sortea y favorece lo que lleva más tiempo sin salir. También puedes darle una frecuencia a cada opción.'}[mode]||'')+'</div>'+
+      '<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">Opciones</div>'+
+      os.map(function(o,i){ return '<div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;"><input class="finp" value="'+esc(o.name)+'" placeholder="'+(i===1?'Ej.: Investigar mercado':'Ej.: Desarrollar aplicación')+'" oninput="mOptName('+i+',this.value)" style="flex:1;min-width:0;margin:0;"/>'+
         '<button type="button" onclick="mOpenItemApp(\'opt:'+o.id+'\')" aria-label="Apps y enlaces" title="Apps y enlaces" style="display:inline-flex;align-items:center;gap:3px;padding:8px 8px;border-radius:8px;border:1.5px solid '+(appsOf(o).length?'var(--accent)':'var(--line)')+';background:'+(appsOf(o).length?'var(--accent-bg)':'var(--paper)')+';color:'+(appsOf(o).length?'var(--accent-text)':'var(--muted)')+';font-size:11px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">'+appHand(13)+(appsOf(o).length||'')+'</button>'+
-        '<button type="button" onclick="mOptW('+i+')" style="padding:8px 8px;border-radius:8px;border:1.5px solid '+(o.fixed?'var(--accent)':'var(--line)')+';background:'+(o.fixed?'var(--accent-bg)':'var(--paper)')+';color:'+((o.fixed||(o.w||1)>1)?'var(--accent-text)':'var(--muted)')+';font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;font-family:Inter,sans-serif;">'+(o.fixed?'Siempre':['Normal','Más','Mucho'][(o.w||1)-1])+'</button>'+
+        (freq?'<button type="button" onclick="mOptW('+i+')" title="Frecuencia con que sale" style="padding:8px 8px;border-radius:8px;border:1.5px solid '+(o.fixed?'var(--accent)':'var(--line)')+';background:'+(o.fixed?'var(--accent-bg)':'var(--paper)')+';color:'+((o.fixed||(o.w||1)>1)?'var(--accent-text)':'var(--muted)')+';font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;font-family:Inter,sans-serif;">'+(o.fixed?'Siempre':['Normal','Alta','Muy alta'][(o.w||1)-1])+'</button>':'')+
         '<button type="button" onclick="mOptDel('+i+')" aria-label="Quitar" style="background:none;border:none;font-size:22px;color:var(--muted);cursor:pointer;width:28px;">×</button></div>'; }).join('')+
-      '<button type="button" class="cbtn" onclick="mOptAdd()" style="width:100%;margin-bottom:14px;">+ Agregar opción</button>'+
-      '<div style="font-size:12px;color:var(--muted);margin-bottom:8px;">En cada ciclo:</div>'+
-      mSegHTML('m-opt-mode',[['ask','Elijo yo'],['random','Al azar'],['rotate','Rotación justa']],mode,'mOptMode')+
-      '<div class="frow" style="margin-top:12px;"><span style="font-size:13px;color:var(--ink);">'+((t.opts||[]).some(function(o){return o.fixed;})?'Cuántas sortear, además de las fijas':'Cuántas por ciclo')+'</span><div style="display:flex;align-items:center;gap:10px;"><button type="button" class="qb" onclick="mOptK(-1)">−</button><b style="min-width:20px;text-align:center;">'+(t.optK||1)+'</b><button type="button" class="qb" onclick="mOptK(1)">+</button></div></div>'+
-      '<button type="button" class="cbtn" onclick="openOptQueue()" style="width:100%;margin-top:12px;">Programar próximos ciclos'+((t.optQueue&&t.optQueue.length)?' ('+t.optQueue.length+')':'')+'</button>'):'')+'</div>';
+      '<button type="button" class="cbtn" onclick="mOptAdd()" style="width:100%;margin-bottom:6px;">+ Agregar opción</button>'+
+      (freq?'<div style="font-size:11px;color:var(--muted);line-height:1.5;margin-bottom:6px;">El botón de cada opción indica qué tan seguido sale. «Siempre» la incluye cada vez.</div>':'')+
+      '<div class="frow" style="margin-top:12px;"><span style="font-size:13px;color:var(--ink);flex:1;padding-right:10px;">'+(hasFixed?'¿Cuántas más elegir cada vez, además de las que salen siempre?':'¿Cuántas opciones elegir cada vez?')+'</span><div style="display:flex;align-items:center;gap:10px;"><button type="button" class="qb" onclick="mOptK(-1)">−</button><b style="min-width:20px;text-align:center;">'+(t.optK||1)+'</b><button type="button" class="qb" onclick="mOptK(1)">+</button></div></div>'+
+      '<button type="button" class="cbtn" onclick="openOptQueue()" style="width:100%;margin-top:12px;">Programar las próximas veces'+((t.optQueue&&t.optQueue.length)?' ('+t.optQueue.length+')':'')+'</button>'):'')+'</div>';
 }
 function mOptRedraw(){ var b=document.getElementById('m-opts'); if(b){ var tmp=document.createElement('div'); tmp.innerHTML=mOptsHTML(); if(tmp.firstChild) b.parentNode.replaceChild(tmp.firstChild,b); } }
 function mOptToggle(){ var t=M.task; t.optsOn=!t.optsOn; if(t.optsOn && t.srcOn){ t.srcOn=false; mSrcRedraw(); } if(t.optsOn && !(t.opts&&t.opts.length)) t.opts=[{id:uid(),name:'',w:1},{id:uid(),name:'',w:1}]; if(t.optsOn && !t.optK) t.optK=(M.hasQty&&M.qty>1)?Math.min(M.qty,8):1; mOptRedraw(); playSound('toggle'); }
@@ -30537,7 +30561,7 @@ function mOptAdd(){ M.task.opts.push({id:uid(),name:'',w:1}); mOptRedraw(); }
 function mOptDel(i){ M.task.opts.splice(i,1); if(!M.task.opts.length) M.task.optsOn=false; mOptRedraw(); }
 function mOptName(i,v){ M.task.opts[i].name=v; }
 function mOptW(i){ var o=M.task.opts[i]; if(o.fixed){ o.fixed=false; o.w=1; } else if((o.w||1)>=3){ o.fixed=true; o.w=1; } else o.w=(o.w||1)+1; mOptRedraw(); }
-function mOptMode(v){ M.task.optMode=v; mRefreshSeg('m-opt-mode',v); }
+function mOptMode(v){ M.task.optMode=v; mRefreshSeg('m-opt-mode',v); mOptRedraw(); }
 function mOptK(d){ var t=M.task; t.optK=Math.max(1,Math.min(Math.max(1,t.opts.filter(function(o){return !o.fixed;}).length),(t.optK||1)+d)); mOptRedraw(); }
 function mToggleQty(){
   M.hasQty=!M.hasQty;if(M.hasQty&&M.qty<2)M.qty=3;
@@ -36251,11 +36275,14 @@ function scDrawTrain(c, W, H, R, p, d, ic){
   SC._fb = fb;
 }
 function scTrainFooter(c, W, H, ic){
-  if(SC && SC.brandOff) return;
+  var _b = (SC && SC.brand) || 'ambas';
   var tp = SC._tp, y = SC._fb, sz = 58, x0 = 90;
+  if(_b!=='grafema'){
   if(ic.logo){ c.save(); scRR(c, x0, y, sz, sz, 14); c.clip(); c.drawImage(ic.logo, x0, y, sz, sz); c.restore(); }
   else { scRR(c, x0, y, sz, sz, 14); c.fillStyle = tp.accent; c.fill(); scText(c, 'Gr.', x0+sz/2, y+sz*.67, 27, 800, SC_SERIF, tp.dark?tp.bg:'#ffffff', 'center'); }
   scText(c, 'Gramifica', x0+sz+16, y+sz*.7, 38, 800, SC_SANS, tp.ink, 'left');
+  }
+  if(_b==='gramifica') return;
   var parts = [['Espacio ',tp.ink],['[',tp.accent],['G',tp.ink],[']',tp.accent],['rafema',tp.ink]], tot = 0;
   scFont(c, 40, 700, SC_SERIF); parts.forEach(function(q){ tot += c.measureText(q[0]).width; });
   var x = W-90-tot; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
@@ -36269,7 +36296,7 @@ function openShareHeat(){ openShareCard('heat', {}); }
 // ══ Motor de la tarjeta ═════════════════════════════════════════════════════
 function openShareCard(kind, data, opts){
   var cfg = shareCfg();
-  SC = {kind:kind, data:data, fmt:cfg.fmt, look:cfg.look, extra:[], sel:null, bgCol:null, brandOff:false, _ok:{}, off:{}, opt:{}, auto:!!(opts&&opts.auto), period:(opts&&opts.period)||null};
+  SC = {kind:kind, data:data, fmt:cfg.fmt, look:cfg.look, extra:[], sel:null, bgCol:null, brand:(function(){ try{ var b=localStorage.getItem('og6-scbrand'); return (b==='gramifica'||b==='grafema'||b==='ambas')?b:'ambas'; }catch(e){ return 'ambas'; } })(), _ok:{}, off:{}, opt:{}, auto:!!(opts&&opts.auto), period:(opts&&opts.period)||null};
   if(cfg.hideNames) SC.off.names = true;
   if(cfg.look==='tema' && ((kind==='streak' && streakTier(data.days)===2) || (kind==='goal' && data.period==='año'))) SC.look = 'gala';
   if(kind==='heat') SC.opt.range = '6m';
@@ -36400,10 +36427,8 @@ function scDecoHTML(){
       '<div class="sc-row" style="margin-top:8px;">'+[['orig','Original'],['circ','Círculo'],['sq','Cuadrada']].map(function(z){ return scChip((el.shape||'orig')===z[0], z[1], "scElSet('shape','"+z[0]+"')"); }).join('')+'</div>';
   }
   if(el) h += '<button type="button" class="cbtn" style="width:100%;margin-top:10px;color:var(--bad);" onclick="scElDel()">Quitar esto de la imagen</button>';
-  var u = ''; try{ u = localStorage.getItem('og6-cpuser')||''; }catch(e){}
-  h += lb('Marca y usuario')+'<div class="sc-row">'+scChip(!SC.brandOff,'Con marca',"scBrandToggle(false)")+scChip(!!SC.brandOff,'Sin marca'+((isPremium()||(SC._ok&&SC._ok.nobrand))?'':' ▶ anuncio'),"scBrandToggle(true)")+'</div>'+
-    '<div style="display:flex;gap:8px;align-items:center;margin-top:10px;"><input id="sc-user" class="finp" maxlength="30" placeholder="@usuario de Instagram" value="'+esc(u)+'" style="margin:0;flex:1;min-width:0;"/><button type="button" class="cbtn" style="padding:9px 14px;" onclick="scUserAdd()">Poner'+((isPremium()||(SC._ok&&SC._ok.user))?'':' ▶')+'</button></div>'+
-    '<div style="font-size:11px;color:var(--muted);line-height:1.5;margin-top:6px;">Quitar la marca y poner tu usuario se activan con un anuncio, o con la suscripción. El usuario queda como texto que puedes mover.</div>';
+  h += lb('Marca')+'<div class="sc-row">'+scChip(SC.brand==='ambas','Ambas',"scBrandSet('ambas')")+scChip(SC.brand==='gramifica','Gramifica',"scBrandSet('gramifica')")+scChip(SC.brand==='grafema','Espacio [G]rafema',"scBrandSet('grafema')")+'</div>'+
+    '<div style="font-size:11px;color:var(--muted);line-height:1.5;margin-top:6px;">Las tarjetas de logros llevan siempre la marca de la app. Puedes elegir cuál mostrar.</div>';
   return h;
 }
 function scBg(col){
@@ -36424,20 +36449,7 @@ function scSelect(id){ SC.sel = (SC.sel===id ? null : id); scDecoRefresh(); scPa
 function scElSet(k, v, soft){ var el = scEl(); if(!el) return; el[k] = v; scPaint(); if(!soft) scDecoRefresh(); }
 function scElCol(c){ scElSet('col', c); }
 function scElDel(){ SC.extra = SC.extra.filter(function(x){ return x.id!==SC.sel; }); SC.sel = null; scDecoRefresh(); scPaint(); }
-function scBrandToggle(off){
-  if(!off){ SC.brandOff = false; scRender(); scDecoRefresh(); return; }
-  cpUnlock('nobrand', function(){ SC.brandOff = true; scRender(); scDecoRefresh(); }, SC);
-}
-function scUserAdd(){
-  var i = document.getElementById('sc-user'), u = String(i?i.value:'').trim().replace(/^@+/,'').slice(0,30);
-  if(!u){ toast('Escribe tu usuario'); return; }
-  try{ localStorage.setItem('og6-cpuser', u); }catch(e){}
-  cpUnlock('user', function(){
-    var dark = scLum(SC.bgCol||'#ffffff')<.5 || SC.look==='oscuro';
-    var el = {id:uid(), t:'text', text:'@'+u, x:.5, y:.955, s:44, col:dark?'#ffffff':'#161616', b:false, i:false, f:'sans'};
-    SC.extra.push(el); SC.sel = el.id; scDecoRefresh(); scPaint();
-  }, SC);
-}
+function scBrandSet(b){ SC.brand = b; try{ localStorage.setItem('og6-scbrand', b); }catch(e){} scRender(); scDecoRefresh(); }
 function scPaint(){
   var cv = document.getElementById('sc-canvas'); if(!cv || !SC || !SC._base) return;
   var c = cv.getContext('2d'), W = cv.width, H = cv.height; c.clearRect(0,0,W,H); c.drawImage(SC._base,0,0); SC._hits = [];
@@ -36600,19 +36612,22 @@ function scHeader(c, W, R, p, logo){
   scText(c, 'Gramifica', x0+s+16, y+s*.7, 40, 800, SC_SANS, p.ink, 'left');
 }
 function scFooter(c, W, R, p, logo){
-  if(SC && SC.brandOff) return;
+  var _b = (SC && SC.brand) || 'ambas';
   var y = R.footY, sz = 62, tw;
   scFont(c, 40, 800, SC_SANS); tw = c.measureText('Gramifica').width;
   var x0 = W/2 - (sz+16+tw)/2;
+  if(_b!=='grafema'){
   if(logo){ c.save(); scRR(c, x0, y, sz, sz, 15); c.clip(); c.drawImage(logo, x0, y, sz, sz); c.restore(); }
   else { scRR(c, x0, y, sz, sz, 15); c.fillStyle = p.fill; c.fill(); scText(c, 'Gr.', x0+sz/2, y+sz*.67, 29, 800, SC_SERIF, p.on, 'center'); }
   scText(c, 'Gramifica', x0+sz+16, y+sz*.7, 40, 800, SC_SANS, p.ink, 'left');
+  }
   var bx = 330, by0 = y-22, by1 = y + sz + 34 + 90 + 28;
   c.save(); c.strokeStyle = p.accent; c.lineWidth = 6; c.lineCap = 'round'; c.lineJoin = 'round'; c.globalAlpha = .9;
   [[W/2-bx, 1],[W/2+bx, -1]].forEach(function(b){ c.beginPath(); c.moveTo(b[0]+b[1]*26, by0); c.lineTo(b[0], by0); c.lineTo(b[0], by1); c.lineTo(b[0]+b[1]*26, by1); c.stroke(); });
   c.restore();
   var y2 = y + sz + 34;
   c.save(); c.strokeStyle = p.line; c.lineWidth = 2; c.beginPath(); c.moveTo(W/2-60, y2); c.lineTo(W/2+60, y2); c.stroke(); c.restore();
+  if(_b==='gramifica') return;
   scText(c, 'DESARROLLADA POR', W/2, y2+42, 20, 600, SC_SANS, p.muted, 'center', null, 4);
   var parts = [['Espacio ',p.ink],['[',p.accent],['G',p.ink],[']',p.accent],['rafema',p.ink]], tot = 0;
   scFont(c, 44, 700, SC_SERIF); parts.forEach(function(q){ tot += c.measureText(q[0]).width; });
@@ -38810,7 +38825,7 @@ proCapturePendingFromURL();
 // Aquí se compara APP_VERSION con version.json (siempre pedido sin caché).
 // Los datos viven en localStorage/Firebase, que NO se tocan al recargar.
 // IMPORTANTE: al publicar una versión nueva, cambiar el número aquí Y en version.json.
-var APP_VERSION = '2026.11.26.271';
+var APP_VERSION = '2026.11.26.277';
 function checkForUpdate(){
   fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
     .then(function(r){ return r.json(); })
