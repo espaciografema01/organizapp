@@ -11971,7 +11971,7 @@ function colStatsHTML(G, list){
   if(G[0]==='lectura'){ tiles.push(tile(nm,'terminados')); tiles.push(tile(D.pages.toLocaleString('es-CL'),'páginas leídas')); }
   else if(G[0]==='cine'){ var np = D.subs.pelicula||0, ns = D.subs.serie||0; tiles.push(tile(np,'películas vistas')); tiles.push(tile(ns,'series vistas')); }
   else tiles.push(tile(nm,'terminados'));
-  tiles.push(tile(D.avg?(colRateMode()==='ten'?colTen(D.avg)+'/10':D.avg.toFixed(1).replace('.',',')):'–','valoración media'));
+  tiles.push(tile(D.avg?(colRateMode()==='ten'?colTen(D.avg)+'/10':D.avg.toFixed(1).replace('.',',')+'/5'):'–','valoración media'));
   // barras por mes
   var keys = [], now = new Date();
   for(var i=1;i<=12;i++) keys.push(D.yr+'-'+('0'+i).slice(-2));
@@ -12321,7 +12321,7 @@ function colAuthorsOf(list){
 function colPersonStat(a){
   var done = a.items.filter(function(x){return x.status==='listo';}), rs = done.filter(function(x){return x.rating>0;});
   var avg = rs.length ? rs.reduce(function(t,x){return t+x.rating;},0)/rs.length : 0;
-  return a.items.length+(a.items.length===1?' título':' títulos')+' · '+done.length+(done.length===1?' terminado':' terminados')+(avg?' · ★ '+avg.toFixed(1).replace('.',','):'');
+  return a.items.length+(a.items.length===1?' título':' títulos')+' · '+done.length+(done.length===1?' terminado':' terminados')+(avg?' · ★ '+(colRateMode()==='ten'?colTen(avg)+'/10':avg.toFixed(1).replace('.',',')):'');
 }
 function colAuthorsHTML(G, list){
   var cine = G[0]==='cine', arr = colAuthorsOf(list);
@@ -13033,7 +13033,7 @@ function colCritHTML(d, setFn, delFn, addFn, newFn, idp){
   }).join('');
   var sug = colCritSuggest(d).map(function(n){ return '<button type="button" onclick="'+addFn+'(\''+n.replace(/'/g,"\\'")+'\')" style="padding:5px 10px;border-radius:12px;font-size:12px;font-weight:600;cursor:pointer;font-family:Inter,sans-serif;border:1.5px dashed var(--line);background:transparent;color:var(--ink-soft);">+ '+esc(n)+'</button>'; }).join('');
   var avg = colCritAvg(d);
-  return (avg? '<div style="display:flex;align-items:baseline;gap:6px;margin-bottom:4px;"><span class="serif" style="font-weight:700;font-size:24px;color:var(--ink);">'+avg.toFixed(1).replace('.',',')+'</span><span style="font-size:12px;color:var(--muted);">promedio de '+(d.crit||[]).filter(function(c){return c.v>0;}).length+' criterio'+((d.crit||[]).filter(function(c){return c.v>0;}).length===1?'':'s')+'</span></div>' : '')+rows+
+  return (avg? '<div style="display:flex;align-items:baseline;gap:6px;margin-bottom:4px;"><span class="serif" style="font-weight:700;font-size:24px;color:var(--ink);">'+(colRateMode()==='ten'?colTen(avg):avg.toFixed(1).replace('.',','))+'</span><span style="font-size:12px;color:var(--muted);">'+(colRateMode()==='ten'?'/10 · ':'/5 · ')+'promedio de '+(d.crit||[]).filter(function(c){return c.v>0;}).length+' criterio'+((d.crit||[]).filter(function(c){return c.v>0;}).length===1?'':'s')+'</span></div>' : '')+rows+
     '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;">'+sug+'</div>'+
     '<div style="display:flex;gap:6px;margin-top:8px;"><input id="'+idp+'" class="finp" maxlength="40" placeholder="Tu propio criterio (ej. Final, Banda sonora)" onkeydown="if(event.key===\'Enter\')'+newFn+'()" style="flex:1;min-width:0;margin:0;font-size:13px;"/><button type="button" class="cbtn" style="padding:0 14px;" onclick="'+newFn+'()">Agregar</button></div>';
 }
@@ -13937,7 +13937,7 @@ function cpRender(cv, idx, exporting){
     var cr = (d.crit||[]).filter(function(c){return c.name;}).slice(0,7), avg = colCritAvg(d);
     label('MI VALORACIÓN', top+30); ctx.fillStyle = pal.fg; ctx.font = '700 40px '+SERIF; qcWrap(ctx, colTY(d), maxW).slice(0,1).forEach(function(l){ ctx.fillText(l, pad, top+92); });
     var by = top+190;
-    if(avg){ ctx.fillStyle = pal.fg; ctx.font = '700 150px '+SERIF; var avs = avg.toFixed(1).replace('.',','); ctx.fillText(avs, pad, by+90); var aw = ctx.measureText(avs).width; ctx.fillStyle = pal.ac; ctx.font = '600 44px '+SANS; ctx.fillText('/ 5', pad+aw+16, by+90); cpRateDraw(ctx, avg, pad, by+150, 'left'); by += 210; }
+    if(avg){ ctx.fillStyle = pal.fg; ctx.font = '700 150px '+SERIF; var avs = colRateMode()==='ten' ? colTen(avg) : avg.toFixed(1).replace('.',','); ctx.fillText(avs, pad, by+90); var aw = ctx.measureText(avs).width; ctx.fillStyle = pal.ac; ctx.font = '600 44px '+SANS; ctx.fillText(colRateMode()==='ten'?'/ 10':'/ 5', pad+aw+16, by+90); cpRateDraw(ctx, avg, pad, by+150, 'left'); by += 210; }
     var rowH = Math.min(104, (bottom-by)/Math.max(cr.length,1));
     cr.forEach(function(c,i){ var ry = by+i*rowH; ctx.strokeStyle = pal.fg; ctx.globalAlpha = .14; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(pad, ry); ctx.lineTo(W-pad, ry); ctx.stroke(); ctx.globalAlpha = 1;
       ctx.fillStyle = pal.fg; ctx.font = '600 32px '+SANS; var nm = c.name; while(ctx.measureText(nm).width>maxW-290 && nm.length>4) nm = nm.slice(0,-2); if(nm!==c.name) nm += '…'; ctx.fillText(nm, pad, ry+rowH*0.62);
@@ -39202,7 +39202,7 @@ proCapturePendingFromURL();
 // Aquí se compara APP_VERSION con version.json (siempre pedido sin caché).
 // Los datos viven en localStorage/Firebase, que NO se tocan al recargar.
 // IMPORTANTE: al publicar una versión nueva, cambiar el número aquí Y en version.json.
-var APP_VERSION = '2026.11.26.289';
+var APP_VERSION = '2026.11.26.290';
 function checkForUpdate(){
   fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
     .then(function(r){ return r.json(); })
@@ -39328,6 +39328,10 @@ setTimeout(function(){
     var row = null;
     for(var i=btns.length-1;i>=0;i--){ var bt = btns[i], r = bt.parentElement; if(r===sheet){ if(bt.offsetParent!==null && sheet.lastElementChild===bt){ row = bt; break; } continue; } if(r && r.offsetParent!==null){ row = r; break; } }
     if(!row) return;
+    if(row.tagName==='BUTTON'){ // botón suelto: se envuelve para no deformarlo al fijarlo abajo
+      var wr = document.createElement('div'); row.parentNode.insertBefore(wr, row); wr.appendChild(row);
+      row.style.width = '100%'; row.style.flex = 'none'; row = wr;
+    }
     // solo filas de botones (sin campos ni texto largo)
     if(row.querySelector('input:not([type=file]),select,textarea') ) return;
     var over = sheet.scrollHeight > sheet.clientHeight + 8;
@@ -39338,7 +39342,7 @@ setTimeout(function(){
     // La hoja tiene relleno inferior/lateral: el «sticky» se mide dentro de ese relleno, así que se compensa
     // para que la barra quede pegada al borde real y no deje ver contenido por debajo.
     var cs = getComputedStyle(sheet), pb = parseFloat(cs.paddingBottom)||0, pl = parseFloat(cs.paddingLeft)||0, pr = parseFloat(cs.paddingRight)||0;
-    row.style.cssText = row.__ps+';position:sticky;bottom:'+(-pb)+'px;z-index:5;background:var(--paper);margin:14px '+(-pr)+'px '+(-pb)+'px '+(-pl)+'px;padding:12px '+pr+'px '+(12+pb)+'px '+pl+'px;border-top:1px solid var(--line-soft);box-shadow:0 -10px 14px -12px rgba(0,0,0,.18);';
+    row.style.cssText = row.__ps+';position:sticky;bottom:'+(-pb)+'px;z-index:5;background:var(--paper);margin:14px '+(-pr)+'px '+(-pb)+'px '+(-pl)+'px;padding:12px '+pr+'px calc(14px + env(safe-area-inset-bottom,0px)) '+pl+'px;border-top:1px solid var(--line-soft);box-shadow:0 -10px 14px -12px rgba(0,0,0,.18);';
   }
   function unpin(row){ row.removeAttribute('data-pinned'); row.setAttribute('style', row.__ps||''); }
   function scan(){ tmr = null; document.querySelectorAll('.overlay .sheet').forEach(pin); }
