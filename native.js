@@ -387,6 +387,7 @@
           return p.getPending().then(function(r){ var l = (r && r.notifications) || []; return l.length ? p.cancel({notifications: l.map(function(x){ return {id: x.id}; })}) : null; }).catch(function(){});
         },
         // Android 12+: los avisos a la hora exacta necesitan «Alarmas y recordatorios».
+        checkPermission: function(){ var p = pl(); if(!p) return Promise.resolve('unsupported'); return p.checkPermissions().then(function(r){ var v = r && r.display; return v === 'granted' ? 'granted' : (v === 'denied' ? 'denied' : 'default'); }).catch(function(){ return 'unsupported'; }); },
         exactOk: function(){ var p = pl(); if(!p || !p.checkExactNotificationSetting) return Promise.resolve(true); return p.checkExactNotificationSetting().then(function(r){ return !r || r.exact_alarm !== 'denied'; }).catch(function(){ return true; }); },
         exactAsk: function(){ var p = pl(); if(!p || !p.changeExactNotificationSetting) return Promise.resolve(); return p.changeExactNotificationSetting().catch(function(){}); }
       };
