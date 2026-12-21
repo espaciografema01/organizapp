@@ -25,7 +25,7 @@
   }
 
   // Claves og6-* que NO deben viajar en un respaldo (son del dispositivo/sesión).
-  var TRANSIENT = /^og6-(lastSync|fcm-token|fcm-token-uid|push-ok|google-redirect-pending|google-redirect-ts|dev-premium-preview|lab|reloaded-for)$/;
+  var TRANSIENT = /^og6-(lastSync|fcm-token|fcm-token-uid|push-ok|ln-clean|google-redirect-pending|google-redirect-ts|dev-premium-preview|lab|reloaded-for)$/;
 
   function pad(n){ return (n<10?'0':'')+n; }
 
@@ -374,6 +374,24 @@
         return P.getPurchases({productType: 'subs'}).then(function(r){ return (r && r.purchases) || []; });
       }
     },
+    // Avisos locales programados en el teléfono (plugin oficial @capacitor/local-notifications):
+    // funcionan con la app cerrada y sin servidor.
+    localNotif: (function(){
+      function pl(){ return plugin('LocalNotifications'); }
+      return {
+        available: function(){ return native && !!pl(); },
+        channel: function(){ var p = pl(); if(!p || !p.createChannel) return Promise.resolve(); return p.createChannel({id:'gramifica', name:'Recordatorios', description:'Avisos de tareas y recordatorios', importance:4, visibility:1}).catch(function(){}); },
+        schedule: function(list){ var p = pl(); return p ? p.schedule({notifications: list}) : Promise.reject(new Error('Avisos locales no disponibles')); },
+        cancelAll: function(){
+          var p = pl(); if(!p) return Promise.resolve();
+          return p.getPending().then(function(r){ var l = (r && r.notifications) || []; return l.length ? p.cancel({notifications: l.map(function(x){ return {id: x.id}; })}) : null; }).catch(function(){});
+        },
+        // Android 12+: los avisos a la hora exacta necesitan «Alarmas y recordatorios».
+        exactOk: function(){ var p = pl(); if(!p || !p.checkExactNotificationSetting) return Promise.resolve(true); return p.checkExactNotificationSetting().then(function(r){ return !r || r.exact_alarm !== 'denied'; }).catch(function(){ return true; }); },
+        exactAsk: function(){ var p = pl(); if(!p || !p.changeExactNotificationSetting) return Promise.resolve(); return p.changeExactNotificationSetting().catch(function(){}); }
+      };
+    })(),
+
     // Avisos push nativos (solo Capacitor): permiso, token FCM y aviso en primer plano.
     push: (function(){
       var token = null, waiters = [], bound = false;
