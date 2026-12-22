@@ -39,7 +39,7 @@
         var hdr = (C && C.PluginHeaders) ? C.PluginHeaders.map(function(h){ return h.name; }) : [];
         l.push('native.js: ' + Platform.build);
         l.push('App nativa: ' + (native ? 'sí' : 'no'));
-        ['GrGeo','GrTimer','GramificaWidget','GrSecure','BiometricAuthNative','Health','AdMob'].forEach(function(n){
+        ['GrGeo','GrTimer','GramificaWidget','GramificaRoute','GrSecure','BiometricAuthNative','Health','AdMob'].forEach(function(n){
           l.push(n + ': ' + (hdr.indexOf(n) >= 0 ? 'registrado' : 'NO registrado') + (native && plugin(n) ? ' · disponible' : ' · no disponible'));
         });
         l.push('GPS nativo disponible: ' + (Platform.geo && Platform.geo.available() ? 'sí' : 'no'));
@@ -185,7 +185,7 @@
       // Pide permiso de lectura de entrenos y distancia. → true si se concedió al menos «workouts».
       connect: function(){
         var P = plugin('Health'); if(!P) return Promise.resolve(false);
-        return P.requestAuthorization({read:['workouts','distance']}).then(function(r){
+        return P.requestAuthorization({read:['workouts','distance','heartRate','calories','totalCalories']}).then(function(r){
           return !!(r && (r.readAuthorized||[]).indexOf('workouts') >= 0);
         }).catch(function(){ return false; });
       },
@@ -208,6 +208,29 @@
           });
         }
         return page(null, 0);
+      },
+      // ¿Están concedidos latidos y calorías? No muestra ningún diálogo. → {hr:boolean, kcal:boolean}
+      vitalsPermission: function(){
+        var P = plugin('Health'); if(!P) return Promise.resolve({hr:false, kcal:false});
+        return P.checkAuthorization({read:['heartRate','calories']}).then(function(r){ var a = (r && r.readAuthorized) || []; return {hr:a.indexOf('heartRate')>=0, kcal:a.indexOf('calories')>=0}; }).catch(function(){ return {hr:false, kcal:false}; });
+      },
+      // Latidos de un intervalo y, si se indica el entreno, sus calorías. → {hr:[{t(ms), v, src}], kcal:number|null}
+      vitals: function(startMs, endMs, hcId){
+        var P = plugin('Health'); if(!P) return Promise.resolve({hr:[], kcal:null});
+        var hr = P.readSamples({dataType:'heartRate', startDate:new Date(startMs).toISOString(), endDate:new Date(endMs).toISOString(), limit:20000, ascending:true}).then(function(r){
+          return ((r && r.samples) || []).map(function(x){ return {t:Date.parse(x.startDate), v:+x.value, src:String(x.sourceId||'')}; });
+        }).catch(function(){ return []; });
+        var kc = !hcId ? Promise.resolve(null) : P.queryWorkouts({startDate:new Date(startMs-120000).toISOString(), endDate:new Date(endMs+3600000).toISOString(), limit:20}).then(function(r){
+          var w = ((r && r.workouts) || []).filter(function(x){ return x.platformId===hcId; })[0];
+          return w && w.totalEnergyBurned>0 ? w.totalEnergyBurned : null;
+        }).catch(function(){ return null; });
+        return Promise.all([hr, kc]).then(function(a){ return {hr:a[0], kcal:a[1]}; });
+      },
+      // Recorrido GPS de un entreno (complemento propio 'GramificaRoute'). → {status:'ok'|'none'|'consent'|'error', points:[[lat,lon,ms,alt]]}
+      routeAvailable: function(){ return native && !!plugin('GramificaRoute'); },
+      route: function(hcId, ask){
+        var R = plugin('GramificaRoute'); if(!R || !hcId) return Promise.resolve({status:'error', points:[]});
+        return (ask ? R.ask({id:hcId}) : R.read({id:hcId})).then(function(r){ return {status:(r && r.status) || 'error', points:(r && r.points) || []}; }).catch(function(e){ return {status:'error', points:[], error:String(e && e.message || e)}; });
       },
       openSettings: function(){
         var P = plugin('Health'); if(P && P.openHealthConnectSettings) return P.openHealthConnectSettings().catch(function(){});

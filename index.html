@@ -653,6 +653,27 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .authBack{display:none;position:absolute;top:10px;left:10px;background:none;border:none;color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;padding:8px 10px;}
 #authModal.req .authBack{display:block;}
 @media (prefers-reduced-motion:reduce){#lpg::before,#lpg::after{animation:none}}
+.mk-ib{width:40px;height:44px;display:flex;align-items:center;justify-content:center;background:none;border:none;color:var(--muted);cursor:pointer;flex-shrink:0;line-height:1;padding:0;}
+.mk-lb{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 6px;}
+.mk-card{border:1px solid var(--line);border-radius:8px;overflow:hidden;}
+.mk-it{display:flex;align-items:center;min-height:52px;padding:0 6px 0 14px;border-top:1px solid var(--line-soft);}
+.mk-it:first-child{border-top:0;}
+.mk-n{flex:1;min-width:0;font-size:14.5px;font-weight:700;color:var(--ink);overflow-wrap:anywhere;}
+.mk-area,.mk-more,.mk-add,.mk-dash,.mk-main,.mk-sec,.mk-chip,.mk-tag,.mk-act{font-family:Inter,sans-serif;cursor:pointer;}
+.mk-area{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:14px;margin-bottom:9px;border:1px solid var(--line);border-radius:8px;background:var(--paper);color:var(--ink);font-size:15px;font-weight:700;}
+.mk-area svg{color:var(--accent-text);flex-shrink:0;}
+.mk-area.on{border:1.5px solid var(--accent);background:var(--accent-bg);}
+.mk-add{width:100%;margin:8px 0 14px;padding:11px;border:1px solid var(--accent);border-radius:6px;background:none;color:var(--accent-text);font-size:14px;font-weight:700;}
+.mk-more{display:flex;justify-content:space-between;width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:8px;background:none;color:var(--ink);font-size:14px;font-weight:700;}
+.mk-dash{display:block;width:100%;padding:10px;border:1px dashed var(--line);border-radius:6px;background:none;color:var(--muted);font-size:13px;}
+.mk-main{flex:1;padding:13px;border:0;border-radius:6px;background:var(--accent);color:#fff;font-size:15px;font-weight:700;}
+.mk-sec{padding:0 18px;border:1px solid var(--line);border-radius:6px;background:none;color:var(--accent-text);font-size:14px;font-weight:600;}
+.mk-row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;}
+.mk-chip{padding:8px 11px;border:1.5px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);font-size:13px;font-weight:600;}
+.mk-chip.on{border-color:var(--accent);background:var(--accent-bg);color:var(--accent-text);}
+.mk-tag{padding:6px 10px;border:0;border-radius:4px;background:var(--bg);color:var(--ink-soft);font-size:12px;font-weight:600;}
+.mk-tag.on{background:var(--accent);color:#fff;}
+.mk-act{margin-right:8px;padding:6px 10px;border:1px solid var(--line);border-radius:4px;background:none;color:var(--accent-text);font-size:12px;font-weight:700;}
 </style>
 </head>
 <body class="theme-light task-size-medium">
@@ -7772,7 +7793,7 @@ function regSummaryLine(r){
   if(pzOn(r)) return pzSummary(r);
   if(r.kind==='habit'){ var hs=habitStreaks(habitMap(r)); return 'Racha: '+hs.cur+' día'+(hs.cur===1?'':'s')+' · mejor: '+hs.best; }
   var last = es.slice().sort(function(a,b){return (b.date+(b.ts||0)).toString().localeCompare((a.date+(a.ts||0)).toString());})[0];
-  var parts = (r.metrics||[]).filter(function(m){return last.values && last.values[m.id]!=null;}).map(function(m){return fmtNum(last.values[m.id])+' '+m.unit;});
+  var parts = (r.metrics||[]).filter(function(m){return last.values && last.values[m.id]!=null;}).map(function(m){return mkVal(m,last.values[m.id])+' '+m.unit;});
   return 'Último: '+(last.label?last.label+' · ':'')+(parts.join(' · ')||fmtShortDate(last.date));
 }
 function regRowHTML(r){
@@ -7857,7 +7878,7 @@ function regTileHTML(r){
   } else if(r.kind==='metrics' && es.length && !pzOn(r)){
     var last = es.slice().sort(function(a,b){return (b.date+(b.ts||0)).toString().localeCompare((a.date+(a.ts||0)).toString());})[0];
     var m0 = (r.metrics||[]).filter(function(m){return last.values && last.values[m.id]!=null;})[0];
-    big = m0 ? fmtNum(last.values[m0.id])+'<span style="font-size:13px;font-weight:600;color:var(--muted);"> '+esc(m0.unit||'')+'</span>' : '—';
+    big = m0 ? mkVal(m0,last.values[m0.id])+'<span style="font-size:13px;font-weight:600;color:var(--muted);"> '+esc(m0.unit||'')+'</span>' : '—';
     sub = (last.label?esc(last.label)+' · ':'')+fmtShortDate(last.date);
   } else {
     big = ''; sub = regSummaryLine(r);
@@ -7972,8 +7993,339 @@ function reDiscardChoice(a){
   var b=document.getElementById('re-discard'); if(b) b.remove();
   if(a==='save') saveRegEditor(); else if(a==='discard') removeOverlay('reg-editor');
 }
+
+// ── Marcas: catálogo de elementos (viene con la app, funciona sin conexión) ──
+var MK_KIND = {kg:['Peso','kg','high'], reps:['Repeticiones','reps','high'], lastre:['Lastre','kg','high'], seg:['Aguante','s','high'],
+  min:['Tiempo','min','high'], niv:['Nivel','','high'], canc:['Canciones','canciones','high'], lec:['Lecciones','lecciones','high'], pag:['Páginas','págs','high'], pal:['Palabras','palabras','high'], bpm:['Tempo','bpm','high']};
+// Cada fila: nombre | grupos | etiquetas (Deporte) | medidas | otras formas de buscarlo
+var MK_RAW = [
+ 'Sentadilla|D|F|kg,reps|squat','Sentadilla frontal|D|F|kg,reps|front squat','Sentadilla búlgara|D|F,Q|kg,reps|split','Peso muerto|D|F|kg,reps|deadlift','Peso muerto rumano|D|F|kg,reps|rdl',
+ 'Press de banca|D|F|kg,reps|press banca bench','Press inclinado|D|F|kg,reps|','Press de banca con mancuernas|D|F|kg,reps|','Press militar|D|F|kg,reps|hombros overhead','Press francés|D|F|kg,reps|triceps',
+ 'Remo|D|F|kg,reps|row','Remo con mancuerna|D|F|kg,reps|','Jalón al pecho|D|F|kg,reps|polea','Hip thrust|D|F|kg,reps|empuje de cadera glúteo','Prensa de piernas|D|F|kg,reps|',
+ 'Extensión de cuádriceps|D|F|kg,reps|','Curl femoral|D|F|kg,reps|isquios','Curl de bíceps|D|F|kg,reps|','Elevaciones laterales|D|F|kg,reps|hombros','Elevación de talones|D|F|kg,reps|gemelos pantorrillas',
+ 'Zancadas|D|F|kg,reps|lunges','Cargada de potencia|D|F,P|kg,reps|power clean','Arrancada|D|F,P|kg,reps|snatch','Swing con kettlebell|D|F,R|kg,reps|pesa rusa',
+ 'Dominadas|D|F|reps|pull up','Dominadas supinas|D|F|reps|chin up','Dominadas con lastre|D|F|lastre,reps|pull up lastrado','Flexiones|D|F|reps|push up lagartijas','Flexiones diamante|D|F|reps|',
+ 'Fondos en paralelas|D|F|reps|dips','Fondos con lastre|D|F|lastre,reps|','Remo invertido|D|F|reps|australianas','Sentadilla a una pierna|D,H|F,Q|reps|pistol','Abdominales crunch|D|F|reps|',
+ 'Elevaciones de piernas colgado|D|F|reps|abdominales','Rueda abdominal|D|F|reps|ab wheel','Puente de glúteos|D|F|reps|','Extensiones lumbares|D|F|reps|espalda baja',
+ 'Plancha|D|F,R|seg|plank','Plancha lateral|D|F,Q|seg|','Hollow hold|D|F|seg|','Colgarse de la barra|D|F,R|seg|dead hang','Sentadilla isométrica en pared|D|R|seg|wall sit',
+ 'Muscle-up|D,H|F|reps|muscle up','L-sit|D,H|F,Q|seg|','Parada de manos|H|Q|seg|handstand pino vertical','Flexiones en parada de manos|H|F|reps|hspu','Front lever|H|F|seg|','Back lever|H|F|seg|',
+ 'Plancha completa (planche)|H|F,Q|seg|','Bandera humana|H|F|seg|human flag','Postura del cuervo|H|Q|seg|crow','Parada de cabeza|H|Q|seg|headstand','Equilibrio a una pierna|D|Q|seg|','Equilibrio en slackline|H|Q|seg|',
+ 'Salto al cajón|D|P|reps|box jump','Sentadilla con salto|D|P|reps|jump squat','Zancadas con salto|D|P|reps|','Flexiones pliométricas|D|P|reps|','Salto largo sin impulso|D|P|reps|broad jump',
+ 'Saltar la cuerda|D|P,R|min|comba','Burpees|D|R,P|reps|','Escaladores|D|R|reps|mountain climbers','Trote|D|R|min|correr running','Bicicleta|D|R|min|ciclismo','Natación|D|R|min|nadar','Remo en máquina|D|R|min|ergometro',
+ 'Isquiotibiales|D|E|seg|femorales estirar','Flexores de cadera|D|E|seg|psoas','Cuádriceps (elongación)|D|E|seg|','Glúteos (elongación)|D|E|seg|piriforme','Aductores|D|E|seg|mariposa','Pantorrillas|D|E|seg|gemelos',
+ 'Hombros (elongación)|D|E|seg|','Pectorales (elongación)|D|E|seg|','Dorsales (elongación)|D|E|seg|','Espalda baja (elongación)|D|E|seg|lumbar','Cuello (elongación)|D|E|seg|','Muñecas y antebrazos|D|E|seg|',
+ 'Espagat frontal|D,H|E|seg|split spagat','Espagat lateral|D,H|E|seg|split','Puente|D,H|E|seg|arco backbend','Pinza de pie|D|E|seg|tocar los pies',
+ 'Habla|I||niv|conversación speaking oral','Escucha|I||min|listening auditiva','Lectura|I||min|reading comprensión','Escritura|I||min|writing redacción','Vocabulario|I||pal|palabras','Gramática|I||lec|','Pronunciación|I||min|fonética','Pruebas de práctica|I||lec|examen ensayo',
+ 'Aprender canciones|M||canc|repertorio temas','Aprender teoría|M||lec|solfeo armonía','Tiempo de estudio|M||min|práctica','Escalas|M||bpm|','Arpegios|M||bpm|','Lectura a primera vista|M||pag|solfeo','Improvisación|M||min|','Oído musical|M||min|entrenamiento auditivo','Composición|M||min|','Dibujo|M||min|boceto','Pintura|M||min|'
+];
+var MK_GROUPS = {D:'Deporte', H:'Habilidades', I:'Idiomas', M:'Música'};
+var MK_TAGS = {F:'Fuerza', P:'Pliometría', Q:'Equilibrio', R:'Resistencia', E:'Elongación'};
+var _mkCat = null;
+function mkNorm(t){ return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[-\s]+/g,' ').trim(); }
+function mkCatalog(){
+  if(!_mkCat) _mkCat = MK_RAW.map(function(row){ var a = row.split('|'); return {n:a[0], g:a[1].split(','), t:a[2]?a[2].split(','):[], m:a[3].split(','), q:mkNorm(a[0]+' '+(a[4]||''))}; });
+  return _mkCat;
+}
+function mkFind(name){ var q = mkNorm(name); return mkCatalog().find(function(c){ return mkNorm(c.n)===q; }) || null; }
+var MK_AREAS = {
+  pesas:      {t:'Pesas', name:'Pesas', ph:'Ej: Pesas', hint:'Ejercicio', items:['Sentadilla','Peso muerto','Press de banca','Remo'], g:'D', ic:'<path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12"/>'},
+  calistenia: {t:'Calistenia', name:'Calistenia', ph:'Ej: Calistenia', hint:'Ejercicio', items:['Dominadas','Flexiones','L-sit'], g:'D', ic:'<path d="M3 5h18M7 5v4M17 5v4"/><circle cx="12" cy="11" r="2"/><path d="M7 9l5 6 5-6M12 15v6"/>'},
+  idiomas:    {t:'Estudio e idiomas', name:'', ph:'Ej: Francés', hint:'Qué practicaste', items:['Habla','Escucha','Lectura','Escritura'], g:'I', ic:'<path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13c-3-.5-6 0-8 1.5zM12 6v13"/>'},
+  musica:     {t:'Música y arte', name:'', ph:'Ej: Piano', hint:'Qué practicaste', items:['Aprender canciones','Aprender teoría','Tiempo de estudio'], g:'M', ic:'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'},
+  otra:       {t:'Otra cosa', ic:'<path d="M12 5v14M5 12h14"/>'}
+};
+function mkSvg(p, sz){ return '<svg width="'+(sz||20)+'" height="'+(sz||20)+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>'; }
+var MK_ADJ = '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>';
+// Las medidas viven en el registro (así siguen sirviendo historial, metas y récords); cada elemento usa algunas.
+function mkMetric(reg, kind){
+  var d = MK_KIND[kind]; if(!reg.metrics) reg.metrics = [];
+  var m = reg.metrics.find(function(x){ return x.k===kind; }) || reg.metrics.find(function(x){ return mkNorm(x.name)===mkNorm(d[0]) && mkNorm(x.unit)===mkNorm(d[1]) && (kind==='niv')===(x.scale==='cefr'); });
+  if(!m){ m = {id:uid(), k:kind, name:d[0], unit:d[1], better:d[2]}; if(kind==='niv') m.scale = 'cefr'; reg.metrics.push(m); }
+  return m;
+}
+function mkItemAdd(reg, name, kinds){
+  name = String(name||'').trim().slice(0,40); if(!name) return null;
+  if(!reg.items) reg.items = [];
+  var ex = reg.items.find(function(x){ return mkNorm(x.name)===mkNorm(name); }); if(ex) return ex;
+  var it = {id:uid(), name:name, m:kinds.map(function(k){ return mkMetric(reg,k).id; })};
+  reg.items.push(it); return it;
+}
+function mkItemOf(reg, label){ var q = mkNorm(label); return q ? ((reg.items||[]).find(function(x){ return mkNorm(x.name)===q; })||null) : null; }
+// Medidas que corresponden al anotar este concepto. Las que agregas a mano (sin tipo) valen para todos.
+function mkMetricsFor(reg, label, values){
+  var all = reg.metrics||[], it = mkItemOf(reg, label);
+  if(!it) return all;
+  return all.filter(function(m){ return !m.k || (it.m||[]).indexOf(m.id)>=0 || (values && values[m.id]!=null); });
+}
+
+var MK_CEFR = ['A1','A2','B1','B2','C1','C2'];
+function mkVal(m, v){ return (m && m.scale==='cefr') ? (MK_CEFR[Math.round(v)-1] || String(v)) : fmtNum(v); }
+function mkBetter(reg, label, m){ var it = mkItemOf(reg, label); return (it && it.best && (it.m||[])[0]===m.id) ? it.best : m.better; }
+function mkPrimary(reg, it){ return (reg.metrics||[]).find(function(m){ return m.id===(it.m||[])[0]; }) || null; }
+function mkKindSum(m){ return !!m && m.scale!=='cefr' && ['min','canciones','lecciones','págs','palabras'].indexOf(m.unit)>=0; }
+// Avance de un elemento hacia su meta (0 a 1). null si no tiene meta.
+function mkProgress(reg, it){
+  var m = mkPrimary(reg, it); if(!m || !(it.goal>0)) return null;
+  var es = regEntries(reg).filter(function(e){ return mkNorm(e.label)===mkNorm(it.name) && e.values && e.values[m.id]!=null; })
+    .sort(function(a,b){ return (a.date||'').localeCompare(b.date||'') || (a.ts||0)-(b.ts||0); });
+  var vs = es.map(function(e){ return +e.values[m.id]; });
+  var low = mkBetter(reg, it.name, m)==='low', sum = !low && m.scale!=='cefr' && (it.gmode ? it.gmode==='sum' : mkKindSum(m));
+  var cur = null, p = 0;
+  if(sum){ cur = vs.reduce(function(a,b){return a+b;},0); p = cur/it.goal; }
+  else if(low){ if(vs.length){ cur = Math.min.apply(null,vs); p = cur<=it.goal ? 1 : (vs[0]>it.goal ? (vs[0]-cur)/(vs[0]-it.goal) : 0); } }
+  else { if(m.scale==='cefr' && it.cur) vs.push(it.cur); if(vs.length){ cur = Math.max.apply(null,vs); p = cur/it.goal; } }
+  p = Math.max(0, Math.min(1, p||0));
+  var u = m.unit ? ' '+m.unit : '', val = function(v){ return mkVal(m, Math.round(v*100)/100); };
+  var txt = (cur==null ? 'Sin datos · meta '+val(it.goal)+u : val(cur)+(low?' · meta ':' de ')+val(it.goal)+u);
+  return {p:p, txt:txt};
+}
+function mkRadarSVG(rows){
+  var cx=180, cy=130, R=86, n=rows.length;
+  var pt = function(i,f){ var a = 2*Math.PI*i/n; return [(cx+R*f*Math.sin(a)).toFixed(1), (cy-R*f*Math.cos(a)).toFixed(1)]; };
+  var poly = function(fs){ return fs.map(function(f,i){ return pt(i,f).join(','); }).join(' '); };
+  var g = [0.25,0.5,0.75,1].map(function(k){ return '<polygon points="'+poly(rows.map(function(){return k;}))+'" fill="none" style="stroke:var(--line)"/>'; }).join('');
+  g += rows.map(function(x,i){ var e = pt(i,1); return '<path d="M'+cx+' '+cy+'L'+e[0]+' '+e[1]+'" style="stroke:var(--line)"/>'; }).join('');
+  g += '<polygon points="'+poly(rows.map(function(x){return x.pr.p;}))+'" style="fill:var(--accent);fill-opacity:.16;stroke:var(--accent);stroke-width:2"/>';
+  g += rows.map(function(x,i){ var d = pt(i,x.pr.p); return '<circle cx="'+d[0]+'" cy="'+d[1]+'" r="3.5" style="fill:var(--accent)"/>'; }).join('');
+  g += rows.map(function(x,i){ var a = 2*Math.PI*i/n, sx = Math.sin(a), cs = Math.cos(a), name = x.it.name.length>15 ? x.it.name.slice(0,14)+'…' : x.it.name;
+    var an = Math.abs(sx)<0.25 ? 'middle' : (sx>0?'start':'end');
+    return '<text x="'+(cx+(R+9)*sx).toFixed(1)+'" y="'+(cy-(R+12)*cs+4).toFixed(1)+'" text-anchor="'+an+'" font-size="11.5" font-weight="700" style="fill:var(--ink)">'+esc(name)+'</text>'; }).join('');
+  return '<svg width="100%" viewBox="0 0 360 260" role="img" aria-label="Gráfico de avance: '+esc(rows.map(function(x){return x.it.name+' '+Math.round(x.pr.p*100)+' %';}).join(', '))+'">'+g+'</svg>';
+}
+function mkProgressHTML(reg){
+  if(!(reg.items||[]).length) return '';
+  var rows = reg.items.map(function(it){ return {it:it, pr:mkProgress(reg,it)}; }).filter(function(x){return x.pr;});
+  var head = '<div class="mk-lb" style="margin:4px 0 8px;">Metas por elemento</div>';
+  if(!rows.length) return '<div style="border:1px dashed var(--line);border-radius:8px;padding:12px 14px;margin-bottom:14px;font-size:12.5px;color:var(--muted);line-height:1.5;">Fija una meta en los ajustes de cada elemento. Con 3 o más aparece el gráfico.<button type="button" class="mk-act" style="display:block;margin:8px 0 0;" onclick="mkGoalsEdit(\''+reg.id+'\')">Fijar metas</button></div>';
+  var can = rows.length>=3, view = (window._mkView && window._mkView[reg.id]) || (can?'graf':'lista');
+  if(!can) view = 'lista';
+  var h = head;
+  if(can) h += '<div style="display:flex;gap:8px;margin-bottom:8px;">'+[['lista','Lista'],['graf','Gráfico']].map(function(o){ return '<button type="button" class="mk-chip'+(view===o[0]?' on':'')+'" style="flex:1;" onclick="mkViewSet(\''+reg.id+'\',\''+o[0]+'\')">'+o[1]+'</button>'; }).join('')+'</div>';
+  if(view==='graf'){
+    var shown = rows.filter(function(x){return !x.it.hide;}).slice(0,8);
+    h += '<div class="mk-card" style="padding:4px 0;margin-bottom:8px;">'+(shown.length>=3 ? mkRadarSVG(shown) : '<div style="padding:14px;font-size:12.5px;color:var(--muted);">Marca al menos 3 elementos.</div>')+'</div>'+
+      (rows.length>8 ? '<div style="font-size:12px;color:var(--muted);margin:0 0 6px;">El gráfico muestra hasta 8. Toca para elegir cuáles.</div><div class="mk-row">'+rows.map(function(x){ var on = shown.indexOf(x)>=0; return '<button type="button" class="mk-chip'+(on?' on':'')+'" data-v="'+esc(x.it.id)+'" onclick="mkAxisToggle(\''+reg.id+'\',this.getAttribute(\'data-v\'))">'+esc(x.it.name)+'</button>'; }).join('')+'</div>' : '')+
+      '<div style="font-size:12px;color:var(--muted);margin:0 0 8px;">Cada eje muestra cuánto llevas de tu meta.</div>';
+  }
+  h += '<div class="mk-card" style="margin-bottom:10px;">'+rows.map(function(x){ var pc = Math.round(x.pr.p*100);
+    return '<div class="mk-it" style="display:block;padding:10px 14px;"><div style="display:flex;justify-content:space-between;gap:10px;align-items:baseline;"><span class="mk-n">'+esc(x.it.name)+'</span><span style="font-size:12px;color:var(--muted);white-space:nowrap;">'+esc(x.pr.txt)+' · <b style="color:var(--ink);">'+pc+'%</b></span></div>'+
+      (view==='lista'?'<div style="height:6px;border-radius:3px;background:var(--line-soft);margin-top:7px;overflow:hidden;"><div style="height:100%;width:'+pc+'%;background:var(--accent);"></div></div>':'')+'</div>'; }).join('')+'</div>'+
+    '<button type="button" class="mk-dash" style="margin-bottom:14px;" onclick="mkGoalsEdit(\''+reg.id+'\')">Editar metas</button>';
+  return h;
+}
+function mkViewRefresh(){ var id = window._mkOpen; var sh = document.querySelector('#reg-view .sheet'); var reg = id && regById(id); if(reg && sh){ var st = sh.scrollTop; sh.innerHTML = regViewBodyHTML(reg); sh.scrollTop = st; } }
+function mkViewSet(id, v){ if(!window._mkView) window._mkView = {}; window._mkView[id] = v; window._mkOpen = id; mkViewRefresh(); }
+function mkAxisToggle(id, itemId){
+  var reg = regById(id); if(!reg) return; var rows = reg.items.filter(function(it){return mkProgress(reg,it);}), shown = rows.filter(function(it){return !it.hide;}).slice(0,8);
+  var on = shown.some(function(it){return it.id===itemId;});
+  if(!on && shown.length>=8){ toast('Ya hay 8. Quita uno primero.'); return; }
+  rows.forEach(function(it){ var want = it.id===itemId ? !on : shown.indexOf(it)>=0; if(want) delete it.hide; else it.hide = true; });
+  reg.updatedAt = new Date().toISOString(); saveState(); window._mkOpen = id; mkViewRefresh();
+}
+function mkGoalsEdit(id){ removeOverlay('reg-view'); openRegEditor(id); }
+// Entrada de un valor: lista A1–C2 para niveles, número para el resto.
+function mkInput(m, id, cur, attrs, ph){
+  if(m.scale==='cefr') return '<select id="'+id+'" class="finp" '+attrs.replace('oninput','onchange')+' style="width:110px;margin:0;font-size:15px;font-weight:700;"><option value="">—</option>'+MK_CEFR.map(function(l,i){ return '<option value="'+(i+1)+'"'+(String(cur)===String(i+1)?' selected':'')+'>'+l+'</option>'; }).join('')+'</select>';
+  return '<input id="'+id+'" class="finp" type="text" inputmode="decimal" placeholder="'+ph+'" value="'+esc(String(cur==null?'':cur))+'" '+attrs+' style="width:110px;margin:0;text-align:right;font-size:16px;font-weight:700;"/>';
+}
+
+function mkLabels(reg, labels){ var out = (reg.items||[]).map(function(x){return x.name;}); (labels||[]).forEach(function(l){ if(!out.some(function(o){return mkNorm(o)===mkNorm(l);})) out.push(l); }); return out; }
+function mkChips(reg, current, fn){
+  if(!(reg.items||[]).length) return '';
+  return '<div class="mk-row">'+reg.items.map(function(x){ var on = mkNorm(x.name)===mkNorm(current); return '<button type="button" class="mk-chip'+(on?' on':'')+'" data-v="'+esc(x.name)+'" onclick="'+fn+'(this.getAttribute(\'data-v\'))">'+esc(x.name)+'</button>'; }).join('')+'</div>';
+}
+
+// ── Ventanilla de Marcas: elegir área y armar la lista ──
+function mkHead(title, sub){
+  var r = RE.reg;
+  return '<div style="position:sticky;top:0;z-index:20;background:var(--paper);display:flex;justify-content:space-between;align-items:center;padding:16px 0 10px;margin-bottom:12px;border-bottom:1px solid var(--line-soft);">'+
+    '<div><div class="serif" style="font-weight:700;font-size:20px;">'+title+'</div>'+(sub?'<div style="font-size:12px;color:var(--muted);">'+sub+'</div>':'')+'</div>'+
+    '<div style="display:flex;align-items:center;">'+(RE.isNew?'':'<button type="button" class="mk-ib" onclick="confirmDeleteRegistry(\''+r.id+'\')" aria-label="Eliminar registro" style="color:var(--bad);">'+mkSvg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')+'</button>')+
+    '<button type="button" class="mk-ib" onclick="askCloseRegEditor()" aria-label="Cerrar" style="font-size:26px;">×</button></div></div>';
+}
+function mkFoot(back, main, fn){
+  return '<div class="stk-bar" style="position:sticky;bottom:0;z-index:20;background:var(--paper);display:flex;gap:8px;padding:12px 0 calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line-soft);">'+
+    (back?'<button type="button" class="mk-sec" onclick="'+back[1]+'">'+back[0]+'</button>':'')+'<button type="button" class="mk-main" onclick="'+fn+'">'+main+'</button></div>';
+}
+function mkAreaHTML(){
+  return '<div class="mk">'+mkHead('Nuevo registro de Marcas','Paso 1 de 2')+
+    '<div class="serif" style="font-weight:700;font-size:18px;margin-bottom:12px;">Elige un área</div>'+
+    Object.keys(MK_AREAS).map(function(k){ var a = MK_AREAS[k], on = RE.pick===k; return '<button type="button" class="mk-area'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="RE.pick=\''+k+'\';reRerender()">'+mkSvg(a.ic,22)+'<span>'+a.t+'</span></button>'; }).join('')+
+    '<div style="height:26px;"></div></div>'+mkFoot(RE.kindFixed?null:['Atrás',"reSetKind('finance')"], 'Continuar', 'mkAreaGo()');
+}
+function mkAreaGo(){
+  var k = RE.pick; if(!k){ toast('Elige un área'); return; }
+  var r = RE.reg, a = MK_AREAS[k];
+  if(RE.areaData!==k){ // área nueva: parte de sus elementos habituales
+    r.items = undefined; r.metrics = []; r.feedAct = undefined; r.goals = []; RE.gd = null;
+    var prev = MK_AREAS[RE.areaData];
+    if(!r.name || (prev && r.name===prev.name)) r.name = a.name||'';
+    r.labelHint = a.hint||''; r.area = k==='otra' ? undefined : k;
+    if(a.items){ r.items = []; a.items.forEach(function(n){ var c = mkFind(n); mkItemAdd(r, n, c?c.m:['min']); }); }
+    RE.areaData = k;
+  }
+  RE.area = k; reRerender();
+}
+function mkBack(){ RE.pick = RE.area; RE.area = null; reRerender(); }
+function mkListHTML(){
+  var r = RE.reg;
+  if(!(r.items||[]).length) return '<div style="font-size:13px;color:var(--muted);border:1px dashed var(--line);border-radius:8px;padding:14px;">La lista está vacía. Agrega al menos un elemento.</div>';
+  return '<div class="mk-card">'+r.items.map(function(x){ return '<div class="mk-it"><span class="mk-n">'+esc(x.name)+'</span>'+
+    '<button type="button" class="mk-ib" onclick="mkItemOpen(\''+x.id+'\')" aria-label="Ajustes de '+esc(x.name)+'">'+mkSvg(MK_ADJ,19)+'</button>'+
+    '<button type="button" class="mk-ib" onclick="mkItemRemove(\''+x.id+'\')" aria-label="Quitar '+esc(x.name)+'" style="font-size:22px;">×</button></div>'; }).join('')+'</div>';
+}
+function mkItemsHTML(){
+  var r = RE.reg, a = MK_AREAS[r.area]||null;
+  if(RE.adv===undefined) RE.adv = false;
+  var html = '<div class="mk">'+mkHead(RE.isNew?(a?a.t:'Nuevo registro'):'Editar registro', RE.isNew?'Paso 2 de 2':'')+
+    '<div class="mk-lb">Nombre</div><input id="re-name" class="finp" type="text" maxlength="40" placeholder="'+esc(a?a.ph:'Nombre del registro')+'" value="'+esc(r.name||'')+'" oninput="RE.reg.name=this.value;" style="margin-bottom:16px;"/>'+
+    '<div class="mk-lb">Lo que voy a medir</div>'+mkListHTML()+
+    '<button type="button" class="mk-add" onclick="mkSearchOpen()">+ Agregar</button>'+
+    '<button type="button" class="mk-more" onclick="RE.adv=!RE.adv;reRerender()" aria-expanded="'+(!!RE.adv)+'"><span>Más ajustes</span><span aria-hidden="true">'+(RE.adv?'▾':'›')+'</span></button>';
+  if(RE.adv){
+    var own = (r.metrics||[]).filter(function(m){return !m.k;});
+    html += '<div style="padding-top:14px;">'+mSecLabel('Medidas para todos (opcional)')+'<div style="font-size:12px;color:var(--muted);line-height:1.5;margin:-4px 0 8px;">Números que se anotan en cualquier elemento, además de los propios.</div>'+
+      own.map(reMetricRow).join('')+'<button type="button" class="mk-dash" onclick="reAddMetric()">+ Agregar medida</button>'+reAdvHTML(r,false)+'</div>';
+  }
+  return html+'<div style="height:18px;"></div></div>'+mkFoot(RE.isNew?['Atrás','mkBack()']:['Cancelar','askCloseRegEditor()'], RE.isNew?'Crear registro':'Guardar', 'saveRegEditor()');
+}
+function mkItemRemove(id){ RE.reg.items = (RE.reg.items||[]).filter(function(x){return x.id!==id;}); mkPrune(RE.reg); reRerender(); }
+// Quita las medidas que ya no usa ningún elemento ni ninguna anotación.
+function mkPrune(r){
+  if(!r.items) return;
+  var saved = RE && !RE.isNew ? regById(r.id) : null, es = saved ? regEntries(saved) : [];
+  r.metrics = (r.metrics||[]).filter(function(m){ return !m.k || r.items.some(function(x){return (x.m||[]).indexOf(m.id)>=0;}) || es.some(function(e){return e.values && e.values[m.id]!=null;}) || (r.goals||[]).some(function(g){return g.what===m.id;}); });
+}
+// Un registro anterior pasa a tener lista: se arma con los conceptos que ya anotaste.
+function mkConvert(){
+  var r = RE.reg, saved = regById(r.id), seen = {}; r.items = [];
+  (saved?regEntries(saved):[]).forEach(function(e){ var l = (e.label||'').trim(); if(!l || seen[mkNorm(l)]) return; seen[mkNorm(l)] = 1;
+    var used = (r.metrics||[]).filter(function(m){ return regEntries(saved).some(function(x){ return mkNorm(x.label)===mkNorm(l) && x.values && x.values[m.id]!=null; }); }).map(function(m){return m.id;});
+    r.items.push({id:uid(), name:l, m:used}); });
+  // Las medidas existentes pasan a ser propias de los elementos que las usaron.
+  (r.metrics||[]).forEach(function(m){ if(!m.k && r.items.some(function(x){return x.m.indexOf(m.id)>=0;})) m.k = 'own'; });
+  reRerender();
+}
+
+// ── Ajustes de un elemento ──
+var MKI = null;
+function mkOverlay(id, html, onClose){
+  removeOverlay(id);
+  var o = document.createElement('div'); o.className = 'overlay'; o.id = id; o.style.zIndex = 9300;
+  o.addEventListener('click', function(e){ if(e.target===o) removeOverlay(id); });
+  o.innerHTML = '<div class="sheet mk" id="'+id+'-sh" style="padding-top:0;padding-bottom:0;">'+html+'</div>';
+  document.body.appendChild(o);
+}
+function mkSubHead(id, title, sub){ return '<div style="position:sticky;top:0;z-index:20;background:var(--paper);display:flex;justify-content:space-between;align-items:center;padding:16px 0 10px;margin-bottom:12px;border-bottom:1px solid var(--line-soft);"><div style="min-width:0;"><div class="serif" style="font-weight:700;font-size:20px;">'+title+'</div>'+(sub?'<div style="font-size:12px;color:var(--muted);">'+sub+'</div>':'')+'</div><button type="button" class="mk-ib" onclick="removeOverlay(\''+id+'\')" aria-label="Cerrar" style="font-size:26px;">×</button></div>'; }
+function mkKindsOf(reg, it){
+  return (it.m||[]).map(function(id){ var m = (reg.metrics||[]).find(function(x){return x.id===id;}); if(!m) return null;
+    var k = Object.keys(MK_KIND).find(function(k){ return mkNorm(MK_KIND[k][0])===mkNorm(m.name) && mkNorm(MK_KIND[k][1])===mkNorm(m.unit); }); return k || ('id:'+id); }).filter(Boolean);
+}
+function mkItemOpen(id){
+  var it = (RE.reg.items||[]).find(function(x){return x.id===id;}); if(!it) return;
+  MKI = {id:id, name:it.name, m:mkKindsOf(RE.reg, it), isNew:false, best:it.best, goal:it.goal?String(it.goal).replace('.',','):'', gmode:it.gmode, cur:it.cur||0}; mkOverlay('mk-item', mkItemBody());
+}
+function mkCreateOpen(name){ MKI = {id:null, name:name||'', m:['reps'], isNew:true, goal:'', cur:0}; mkOverlay('mk-item', mkItemBody()); }
+function mkItemBody(){
+  var keys = Object.keys(MK_KIND).concat(MKI.m.filter(function(k){return k.indexOf('id:')===0;}));
+  return mkSubHead('mk-item', MKI.isNew?'Crear uno propio':esc(MKI.name), MKI.isNew?'':'Ajustes')+
+    '<div class="mk-lb">Nombre</div><input id="mk-iname" class="finp" maxlength="40" value="'+esc(MKI.name)+'" oninput="MKI.name=this.value" style="margin-bottom:16px;"/>'+
+    '<div class="mk-lb">Qué anoto</div><div style="margin-bottom:6px;">'+keys.map(function(k){ var on = MKI.m.indexOf(k)>=0, lbl;
+      if(k.indexOf('id:')===0){ var m = RE.reg.metrics.find(function(x){return x.id===k.slice(3);}); lbl = m?m.name+(m.unit?' ('+m.unit+')':''):'Medida'; } else lbl = MK_KIND[k][0]+' ('+MK_KIND[k][1]+')';
+      if(k==='niv') lbl = 'Nivel (A1–C2)';
+      return '<button type="button" class="mk-chip'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="mkKindToggle(\''+k+'\')" style="margin:0 6px 8px 0;">'+esc(lbl)+'</button>'; }).join('')+'</div>'+
+    mkItemGoalHTML()+'<div style="height:20px;"></div>'+
+    '<div style="position:sticky;bottom:0;background:var(--paper);display:flex;gap:8px;padding:12px 0 calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line-soft);"><button type="button" class="mk-sec" onclick="removeOverlay(\'mk-item\')">Cancelar</button><button type="button" class="mk-main" onclick="mkItemSave()">'+(MKI.isNew?'Guardar y agregar':'Guardar')+'</button></div>';
+}
+// La primera medida elegida es la que manda en el récord y la meta.
+function mkKindInfo(k){
+  if(!k) return null;
+  if(k.indexOf('id:')===0){ var m = RE.reg.metrics.find(function(x){return x.id===k.slice(3);}); return m ? {name:m.name, unit:m.unit, better:m.better, scale:m.scale} : null; }
+  return {name:MK_KIND[k][0], unit:MK_KIND[k][1], better:MK_KIND[k][2], scale:k==='niv'?'cefr':null};
+}
+function mkItemGoalHTML(){
+  var p = mkKindInfo(MKI.m[0]); if(!p) return '';
+  var seg = function(list, cur, fn, small){ return '<div style="display:flex;gap:6px;">'+list.map(function(o){ return '<button type="button" class="mk-chip'+(cur===o[0]?' on':'')+'" aria-pressed="'+(cur===o[0])+'" style="flex:1;'+(small?'padding:9px 0;':'')+'" onclick="'+fn+'(\''+o[0]+'\')">'+o[1]+'</button>'; }).join('')+'</div>'; };
+  var h = '';
+  if(MKI.m.length>1) h += '<div style="font-size:12px;color:var(--muted);margin:-2px 0 4px;">El récord y la meta se miden en «'+esc(p.name)+'» (la primera elegida).</div>';
+  if(p.scale==='cefr'){
+    var lv = MK_CEFR.map(function(l,i){return [String(i+1), l];});
+    h += '<div class="mk-lb" style="margin-top:12px;">Nivel actual</div>'+seg(lv, String(MKI.cur||''), 'mkSetCur', true)+
+      '<div class="mk-lb" style="margin-top:14px;">Meta</div>'+seg(lv, String(MKI.goal||''), 'mkSetGoalLv', true);
+  } else {
+    var best = MKI.best || p.better;
+    h += '<div class="mk-lb" style="margin-top:12px;">Mi récord es</div>'+seg([['high','El más alto'],['low','El más bajo'],['none','Ninguno']], best, 'mkSetBest')+
+      '<div class="mk-lb" style="margin-top:14px;">Meta (opcional)</div><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><input id="mk-goal" class="finp" type="text" inputmode="decimal" placeholder="Número" value="'+esc(MKI.goal||'')+'" oninput="MKI.goal=this.value" style="margin:0;flex:1;"/><span style="font-size:12px;color:var(--muted);">'+esc(p.unit||'')+'</span></div>'+
+      (best==='low' ? '' : seg([['best','En una sola vez'],['sum','Sumando todo']], MKI.gmode || (mkKindSum(p)?'sum':'best'), 'mkSetGmode'));
+  }
+  return h;
+}
+function mkItemRedraw(){ var sh = document.getElementById('mk-item-sh'); if(sh){ var st = sh.scrollTop; sh.innerHTML = mkItemBody(); sh.scrollTop = st; } }
+function mkSetBest(v){ MKI.best = v; mkItemRedraw(); }
+function mkSetGmode(v){ MKI.gmode = v; mkItemRedraw(); }
+function mkSetCur(v){ MKI.cur = String(MKI.cur)===v ? 0 : +v; mkItemRedraw(); }
+function mkSetGoalLv(v){ MKI.goal = String(MKI.goal)===v ? '' : v; mkItemRedraw(); }
+function mkKindToggle(k){ var i = MKI.m.indexOf(k), first = MKI.m[0]; if(i>=0) MKI.m.splice(i,1); else MKI.m.push(k);
+  if(MKI.m[0]!==first){ MKI.goal = ''; MKI.best = undefined; MKI.gmode = undefined; MKI.cur = 0; } var sh = document.getElementById('mk-item-sh'); if(sh) sh.innerHTML = mkItemBody(); }
+function mkItemSave(){
+  var r = RE.reg, name = String(MKI.name||'').trim().slice(0,40);
+  if(!name){ toast('Escribe un nombre'); return; }
+  if(!MKI.m.length){ toast('Elige qué anotar'); return; }
+  var other = mkItemOf(r, name); if(other && other.id!==MKI.id){ toast('Ya está en la lista'); return; }
+  var ids = MKI.m.map(function(k){ return k.indexOf('id:')===0 ? k.slice(3) : mkMetric(r,k).id; });
+  // una medida usada por un elemento deja de ser "para todos"
+  ids.forEach(function(id){ var m = r.metrics.find(function(x){return x.id===id;}); if(m && !m.k) m.k = 'own'; });
+  var p = mkKindInfo(MKI.m[0]), goal = parseNumInput(String(MKI.goal||''));
+  var put = function(x){
+    x.m = ids;
+    if(goal>0) x.goal = goal; else delete x.goal;
+    if(p && MKI.best && MKI.best!==p.better) x.best = MKI.best; else delete x.best;
+    if(MKI.gmode && goal>0) x.gmode = MKI.gmode; else delete x.gmode;
+    if(p && p.scale==='cefr' && MKI.cur) x.cur = MKI.cur; else delete x.cur;
+  };
+  if(MKI.isNew){ if(!r.items) r.items = []; var nx = {id:uid(), name:name}; put(nx); r.items.push(nx); }
+  else r.items.forEach(function(x){ if(x.id===MKI.id){ if(!RE.isNew && x.name!==name && x.was===undefined) x.was = x.name; x.name = name; put(x); } });
+  mkPrune(r); removeOverlay('mk-item'); reRerender(); if(document.getElementById('mk-search')) mkSearchList();
+}
+
+// ── Buscador ──
+var MKS = null;
+function mkSearchOpen(){
+  var a = MK_AREAS[RE.reg.area];
+  MKS = {q:'', g:(a&&a.g)||'', t:''};
+  mkOverlay('mk-search', mkSubHead('mk-search','Agregar')+
+    '<input id="mk-q" class="finp" type="text" autocomplete="off" placeholder="Buscar" oninput="MKS.q=this.value;mkSearchList()" style="margin-bottom:10px;"/>'+
+    '<div id="mk-filters"></div><div id="mk-res"></div>'+
+    '<div style="position:sticky;bottom:0;background:var(--paper);display:flex;padding:12px 0 calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line-soft);"><button type="button" class="mk-main" onclick="removeOverlay(\'mk-search\')">Listo</button></div>');
+  var sh = document.getElementById('mk-search-sh'); if(sh) sh.style.minHeight = '82vh';
+  mkSearchList();
+}
+function mkFilter(g){ MKS.g = g; MKS.t = ''; mkSearchList(); }
+function mkTag(t){ MKS.t = MKS.t===t ? '' : t; mkSearchList(); }
+function mkSearchList(){
+  var f = document.getElementById('mk-filters'), box = document.getElementById('mk-res'); if(!f||!box||!MKS) return;
+  f.innerHTML = '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">'+[['','Todo']].concat(Object.keys(MK_GROUPS).map(function(k){return [k,MK_GROUPS[k]];})).map(function(g){ return '<button type="button" class="mk-chip'+(MKS.g===g[0]?' on':'')+'" onclick="mkFilter(\''+g[0]+'\')">'+g[1]+'</button>'; }).join('')+'</div>'+
+    (MKS.g==='D'?'<div style="display:flex;flex-wrap:wrap;gap:4px;border-top:1px solid var(--line-soft);padding-top:8px;margin-bottom:10px;">'+Object.keys(MK_TAGS).map(function(k){ return '<button type="button" class="mk-tag'+(MKS.t===k?' on':'')+'" onclick="mkTag(\''+k+'\')">'+MK_TAGS[k]+'</button>'; }).join('')+'</div>':'');
+  var q = mkNorm(MKS.q);
+  var list = mkCatalog().filter(function(c){
+    if(q) return c.q.indexOf(q)>=0;
+    if(MKS.g && c.g.indexOf(MKS.g)<0) return false;
+    return !MKS.t || c.t.indexOf(MKS.t)>=0;
+  });
+  var rows = list.map(function(c){ var has = !!mkItemOf(RE.reg, c.n);
+    return '<div class="mk-it"><span class="mk-n">'+esc(c.n)+'</span>'+(has?'<span style="font-size:12px;font-weight:700;color:var(--good);padding-right:8px;">✓ Agregado</span>':'<button type="button" class="mk-act" data-v="'+esc(c.n)+'" onclick="mkPick(this.getAttribute(\'data-v\'))">Agregar</button>')+'</div>'; }).join('');
+  var typed = String(MKS.q||'').trim(), exact = typed && (mkFind(typed) || mkItemOf(RE.reg, typed));
+  box.innerHTML = (rows?'<div class="mk-card">'+rows+'</div>':'<div style="font-size:13px;color:var(--muted);padding:6px 2px;">Sin coincidencias.</div>')+
+    (exact?'':'<button type="button" class="mk-dash" style="margin:12px 0;color:var(--accent-text);font-weight:700;" onclick="mkCreateOpen(String(MKS.q||\'\').trim())">'+(typed?'+ Crear «'+esc(typed)+'»':'+ Crear uno propio')+'</button>')+'<div style="height:8px;"></div>';
+}
+function mkPick(n){ var c = mkFind(n); if(!c) return; mkItemAdd(RE.reg, c.n, c.m); reRerender(); mkSearchList(); }
+
 function regEditorBodyHTML(){
   var r = RE.reg, isFin = r.kind==='finance';
+  if(r.kind==='metrics'){
+    if(RE.isNew && !RE.area) return mkAreaHTML();
+    if(r.items) return mkItemsHTML();
+  }
   var html = '<div style="position:sticky;top:0;z-index:20;background:var(--paper);display:flex;justify-content:space-between;align-items:center;padding:18px 0 12px;margin-bottom:8px;">'+
       '<span class="serif" style="font-weight:700;font-size:20px;">'+(RE.isNew?(RE.kindFixed?'Nuevo registro de '+({finance:'Finanzas',metrics:'Marcas',habit:'Constancia'}[r.kind]||''):'Nuevo registro'):'Editar registro')+'</span>'+
       '<div style="display:flex;align-items:center;gap:4px;">'+
@@ -8023,21 +8375,27 @@ function regEditorBodyHTML(){
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;">'+REG_SUGGESTED.map(function(x,n){ return '<button type="button" onclick="reApplySuggested('+n+')" style="padding:6px 12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink-soft);border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;font-family:Inter,sans-serif;">'+x.name+'</button>'; }).join('')+'</div>';
     }
     html += mSecLabel('Medidas','regmet')+'<div style="font-size:12px;color:var(--muted);line-height:1.5;margin:-4px 0 8px;">Son los números que anotas cada vez. Puedes cambiarlos o agregar otros.</div>'+((r.metrics||[]).length?'<div style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px;"><span style="flex:1;">Nombre</span><span style="width:62px;">Unidad</span><span style="width:18px;"></span></div>':'')+'<div id="re-metrics">';
-    (r.metrics||[]).forEach(function(m){
-      html += '<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">'+
-        '<input type="text" placeholder="Nombre" value="'+esc(m.name||'')+'" oninput="reSetMetric(\''+m.id+'\',\'name\',this.value)" style="flex:1;min-width:0;border:none;border-bottom:1.5px solid var(--line);background:transparent;font-size:13px;padding:6px 0;font-family:Inter,sans-serif;color:var(--ink);"/>'+
-        '<input type="text" placeholder="unidad" maxlength="10" value="'+esc(m.unit||'')+'" oninput="reSetMetric(\''+m.id+'\',\'unit\',this.value)" style="width:62px;border:none;border-bottom:1.5px solid var(--line);background:transparent;font-size:13px;padding:6px 0;font-family:Inter,sans-serif;color:var(--ink);"/>'+
-        '<button aria-label="Cerrar" type="button" onclick="reRemoveMetric(\''+m.id+'\')" style="background:none;border:none;color:var(--muted-soft);font-size:18px;cursor:pointer;line-height:1;flex-shrink:0;">×</button>'+
-      '</div>';
-    });
+    (r.metrics||[]).forEach(function(m){ html += reMetricRow(m); });
     html += '</div><button type="button" onclick="reAddMetric()" style="width:100%;background:none;border:1.5px dashed var(--line);border-radius:8px;padding:8px;color:var(--muted);font-size:12px;cursor:pointer;font-family:Inter,sans-serif;margin-bottom:16px;">+ Agregar medida</button>';
   }
   }
   // Opciones avanzadas: metas, récords, recurrentes, presupuesto y color. Plegadas por defecto al crear.
+  if(r.kind==='metrics' && !RE.isNew && !r.items) html += '<button type="button" class="mk-dash" style="margin:0 0 16px;" onclick="mkConvert()">Organizar como lista de elementos</button>';
+  if(r.kind==='metrics' && RE.isNew && RE.area==='otra') html += '<button type="button" class="mk-dash" style="margin:0 0 16px;" onclick="mkBack()">‹ Elegir otra área</button>';
   var hasAdv = isFin ? false : ((r.goals||[]).length || (r.recurring||[]).length || (r.budgets||[]).length);
   if(RE.adv===undefined) RE.adv = !RE.isNew && !!hasAdv;
   html += '<button type="button" onclick="RE.adv=!RE.adv;reRerender()" aria-expanded="'+(!!RE.adv)+'" style="display:flex;align-items:center;justify-content:space-between;width:100%;background:var(--bg);border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:13px;font-weight:700;color:var(--ink);cursor:pointer;font-family:Inter,sans-serif;"><span>Opciones avanzadas <span style="font-weight:500;color:var(--muted);font-size:12px;">(opcional'+(isFin?': ocultar, color':': metas, color')+')</span></span><span style="display:inline-flex;transition:transform .2s;transform:'+(RE.adv?'rotate(180deg)':'none')+';">'+ico('chev',16,2)+'</span></button>';
-  if(RE.adv){
+  if(RE.adv) html += reAdvHTML(r, isFin);
+  html += '' +
+    '<div style="height:18px;"></div></div>'+
+    '<div class="stk-bar" style="position:sticky;bottom:0;z-index:20;background:var(--paper);display:flex;gap:8px;padding:12px 0 calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line-soft);">'+
+      '<button class="sbtn" onclick="saveRegEditor()">'+(RE.isNew?'Crear':'Guardar')+'</button>'+
+      '<button class="cbtn" onclick="askCloseRegEditor()">Cancelar</button>'+
+    '</div>';
+  return html;
+}
+function reAdvHTML(r, isFin){
+  var html = '';
     if(!isFin && r.kind!=='habit' && (r.metrics||[]).length){
       html += mSecLabel('Qué cuenta como récord','regbetter')+(r.metrics||[]).map(function(m){
         return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><span style="flex:1;min-width:0;font-size:13px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(m.name||'(sin nombre)')+'</span><select onchange="reSetMetric(\''+m.id+'\',\'better\',this.value)" aria-label="Qué valor es mejor" style="flex-shrink:0;width:128px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink-soft);border-radius:8px;padding:7px 6px;font-size:12px;font-weight:600;font-family:Inter,sans-serif;">'+
@@ -8053,14 +8411,14 @@ function regEditorBodyHTML(){
       CATEGORY_COLORS.map(function(c){
         return '<button type="button" onclick="reSetColor(\''+c+'\')" style="width:28px;height:28px;border-radius:50%;border:'+(r.color===c?'3px solid var(--ink)':'2px solid transparent')+';background:'+c+';cursor:pointer;padding:0;"></button>';
       }).join('')+'</div>';
-  }
-  html += '' +
-    '<div style="height:18px;"></div></div>'+
-    '<div class="stk-bar" style="position:sticky;bottom:0;z-index:20;background:var(--paper);display:flex;gap:8px;padding:12px 0 calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line-soft);">'+
-      '<button class="sbtn" onclick="saveRegEditor()">'+(RE.isNew?'Crear':'Guardar')+'</button>'+
-      '<button class="cbtn" onclick="askCloseRegEditor()">Cancelar</button>'+
-    '</div>';
   return html;
+}
+function reMetricRow(m){
+  return '<div style="display:flex;align-items:center;gap:6px;margin-bottom:8px;">'+
+        '<input type="text" placeholder="Nombre" value="'+esc(m.name||'')+'" oninput="reSetMetric(\''+m.id+'\',\'name\',this.value)" style="flex:1;min-width:0;border:none;border-bottom:1.5px solid var(--line);background:transparent;font-size:13px;padding:6px 0;font-family:Inter,sans-serif;color:var(--ink);"/>'+
+        '<input type="text" placeholder="unidad" maxlength="10" value="'+esc(m.unit||'')+'" oninput="reSetMetric(\''+m.id+'\',\'unit\',this.value)" style="width:62px;border:none;border-bottom:1.5px solid var(--line);background:transparent;font-size:13px;padding:6px 0;font-family:Inter,sans-serif;color:var(--ink);"/>'+
+        '<button aria-label="Cerrar" type="button" onclick="reRemoveMetric(\''+m.id+'\')" style="background:none;border:none;color:var(--muted-soft);font-size:18px;cursor:pointer;line-height:1;flex-shrink:0;">×</button>'+
+      '</div>';
 }
 function reGoalsHTML(){
   var r = RE.reg, isFin = r.kind==='finance';
@@ -8225,6 +8583,8 @@ function reRerender(){ var s=document.getElementById('re-sheet'); if(s){ var st=
 function reSetKind(k){
   RE.reg.kind = k;
   if(k==='finance'||k==='habit'){ RE.reg.metrics = []; }
+  if(k!=='metrics'){ delete RE.reg.items; delete RE.reg.area; }
+  RE.area = null; RE.pick = null; RE.areaData = null;
   RE.reg.goals = []; RE.gd = null; RE.reg.recurring = []; RE.reg.budgets = [];
   reRerender();
 }
@@ -8292,8 +8652,14 @@ function saveRegEditor(){
   r.name = ((nameInp&&nameInp.value.trim())||r.name||'').trim();
   if(!r.name){ toast('Ponle un nombre al registro'); return; }
   if(r.kind==='metrics'){
-    r.metrics = (r.metrics||[]).filter(function(m){return (m.name||'').trim();}).map(function(m){return {id:m.id,name:m.name.trim(),unit:(m.unit||'').trim(),better:m.better||'high'};});
+    if(r.items && !r.items.length){ toast('Agrega al menos un elemento a la lista'); return; }
+    r.metrics = (r.metrics||[]).filter(function(m){return (m.name||'').trim();}).map(function(m){ var o = {id:m.id,name:m.name.trim(),unit:(m.unit||'').trim(),better:m.better||'high'}; if(m.k) o.k = m.k; if(m.scale) o.scale = m.scale; return o; });
     if(!r.metrics.length){ toast('Agrega al menos una métrica'); return; }
+  }
+  var _ren = {}; (r.items||[]).forEach(function(x){ if(x.was!==undefined){ _ren[mkNorm(x.was)] = x.name; delete x.was; } });
+  if(Object.keys(_ren).length){
+    (r.goals||[]).forEach(function(g){ var n = _ren[mkNorm(g.label)]; if(g.label && n) g.label = n; });
+    var _sv = regById(r.id); if(_sv) (_sv.entries||[]).forEach(function(e){ var n = e.label && _ren[mkNorm(e.label)]; if(n){ e.label = n; e.ts = Date.now(); } });
   }
   var _newG = (r.goals||[]).filter(function(g){return g._new;}).map(function(g){return g.id;});
   (r.goals||[]).forEach(function(g){ delete g._new; });
@@ -8809,6 +9175,30 @@ function regEntryBodyHTML(){
   if(!EN.existing && !EN.fromTask && !EN.confirming) h += '<div style="text-align:center;margin-top:12px;"><button onclick="removeOverlay(\'reg-entry\');openQuickAdd(null,true)" style="background:none;border:none;color:var(--muted);font-size:13px;font-weight:600;cursor:pointer;font-family:Inter,sans-serif;text-decoration:underline;">Anotar en otro registro o en Colecciones</button></div>';
   return h;
 }
+function enMetsHTML(reg, labelVal){
+  var ex = EN.existing, last = EN.last, pf = EN.prefill, html = '';
+  if((reg.items||[]).length){ var same = regEntries(reg).filter(function(e){return mkNorm(e.label)===mkNorm(labelVal);}).sort(function(a,b){return (b.date||'').localeCompare(a.date||'') || (b.ts||0)-(a.ts||0);}); last = same[0]||null; }
+    mkMetricsFor(reg, labelVal, ex&&ex.values).forEach(function(m){
+      var cur2 = ex && ex.values && ex.values[m.id]!=null ? fmtNum(ex.values[m.id]).replace(/\./g,'') : ((!ex && pf && pf.values && pf.values[m.id]!=null) ? fmtNum(pf.values[m.id]).replace(/\./g,'') : '');
+      var ph = last && last.values && last.values[m.id]!=null ? ('Último: '+fmtNum(last.values[m.id])) : '0';
+      if(m.scale==='cefr' && ex && ex.values) cur2 = ex.values[m.id]!=null ? ex.values[m.id] : '';
+      if(m.scale==='cefr' && !ex) cur2 = last && last.values && last.values[m.id]!=null ? last.values[m.id] : '';
+      html += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">'+
+        '<span style="font-size:13px;font-weight:600;color:var(--ink);flex:1;min-width:0;">'+esc(m.name)+'</span>'+
+        mkInput(m, 'en-m-'+m.id, cur2, '', ph)+
+        '<span style="font-size:12px;color:var(--muted);width:46px;">'+esc(m.unit||'')+'</span>'+
+      '</div>';
+    });
+  return html;
+}
+function enMkPick(n){ var i = document.getElementById('en-label'); if(!i) return; i.value = n; sugUpdate('en-label'); enMkSync(); }
+function enMkSync(){
+  var reg = regById(EN.regId), box = document.getElementById('en-mets'), i = document.getElementById('en-label'); if(!reg||!box||!i||!(reg.items||[]).length) return;
+  var keep = {}; box.querySelectorAll('input,select').forEach(function(x){ if(x.value) keep[x.id] = x.value; });
+  box.innerHTML = enMetsHTML(reg, i.value);
+  Object.keys(keep).forEach(function(id){ var x = document.getElementById(id); if(x) x.value = keep[id]; });
+  var c = document.getElementById('en-mk-chips'); if(c) c.innerHTML = mkChips(reg, i.value, 'enMkPick');
+}
 function regEntryBodyHTML0(){
   var reg = regById(EN.regId), isFin = reg.kind==='finance', ex = EN.existing, last = EN.last;
   var task = EN.taskId ? S.tasks.find(function(t){return t.id===EN.taskId;}) : null;
@@ -8846,17 +9236,10 @@ function regEntryBodyHTML0(){
         '<textarea id="en-label" class="finp" rows="2" maxlength="160" placeholder="Ej: compra grande del mes, para revisar después" style="margin-bottom:10px;resize:none;font-family:Inter,sans-serif;line-height:1.4;">'+esc(labelVal)+'</textarea>'+enModsHTML()+enAxesHTML()+'</div>'+
       '<div id="en-bottom">'+(EN.review ? enReviewBarHTML() : enKeypadHTML())+'</div>';
   } else {
-    html += mSecLabel(reg.labelHint||'Concepto (opcional)')+
-      '<input id="en-label" class="finp" type="text" autocomplete="off" oninput="sugUpdate(\'en-label\')" onfocus="sugUpdate(\'en-label\')" placeholder="'+esc(reg.labelHint||'')+'" value="'+esc(labelVal)+'" style="margin-bottom:14px;"/>'+sugHTML('en-label', Object.keys(labels));
-    (reg.metrics||[]).forEach(function(m){
-      var cur2 = ex && ex.values && ex.values[m.id]!=null ? fmtNum(ex.values[m.id]).replace(/\./g,'') : ((!ex && pf && pf.values && pf.values[m.id]!=null) ? fmtNum(pf.values[m.id]).replace(/\./g,'') : '');
-      var ph = last && last.values && last.values[m.id]!=null ? ('Último: '+fmtNum(last.values[m.id])) : '0';
-      html += '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">'+
-        '<span style="font-size:13px;font-weight:600;color:var(--ink);flex:1;min-width:0;">'+esc(m.name)+'</span>'+
-        '<input id="en-m-'+m.id+'" class="finp" type="text" inputmode="decimal" placeholder="'+ph+'" value="'+cur2+'" style="width:110px;margin:0;text-align:right;font-size:16px;font-weight:700;"/>'+
-        '<span style="font-size:12px;color:var(--muted);width:46px;">'+esc(m.unit||'')+'</span>'+
-      '</div>';
-    });
+    if((reg.items||[]).length && !labelVal && !ex) labelVal = reg.items[0].name;
+    html += mSecLabel(reg.labelHint||'Concepto (opcional)')+'<div id="en-mk-chips">'+mkChips(reg, labelVal, 'enMkPick')+'</div>'+
+      '<input id="en-label" class="finp" type="text" autocomplete="off" oninput="sugUpdate(\'en-label\');enMkSync()" onfocus="sugUpdate(\'en-label\')" placeholder="'+esc(reg.labelHint||'')+'" value="'+esc(labelVal)+'" style="margin-bottom:14px;"/>'+sugHTML('en-label', Object.keys(labels));
+    html += '<div id="en-mets">'+enMetsHTML(reg, labelVal)+'</div>';
     html += mSecLabel('Nota (opcional)')+
       '<input id="en-note" class="finp" type="text" value="'+esc(ex?(ex.note||''):'')+'" style="margin-bottom:14px;"/>';
   }
@@ -9098,12 +9481,13 @@ function saveRegEntry(){
 function regRecordsBroken(reg, entry){
   var out = [];
   (reg.metrics||[]).forEach(function(m){
-    if(m.better==='none' || !entry.values || entry.values[m.id]==null) return;
+    var mb = mkBetter(reg, entry.label, m);
+    if(mb==='none' || !entry.values || entry.values[m.id]==null) return;
     var same = regEntries(reg).filter(function(e){ return e.id!==entry.id && (e.label||'')===(entry.label||'') && e.values && e.values[m.id]!=null; });
     if(!same.length) return; // el primer dato no cuenta como "récord"
-    var best = same.reduce(function(b,e){ var v=e.values[m.id]; return m.better==='high' ? Math.max(b,v) : Math.min(b,v); }, same[0].values[m.id]);
+    var best = same.reduce(function(b,e){ var v=e.values[m.id]; return mb==='high' ? Math.max(b,v) : Math.min(b,v); }, same[0].values[m.id]);
     var v = entry.values[m.id];
-    if((m.better==='high' && v>best) || (m.better==='low' && v<best)) out.push(m.name+' '+fmtNum(v)+' '+m.unit);
+    if((mb==='high' && v>best) || (mb==='low' && v<best)) out.push(m.name+' '+mkVal(m,v)+' '+m.unit);
   });
   return out;
 }
@@ -9654,20 +10038,21 @@ function setRegLabelFilter(regId, label){
 // ── Récords por marca (ejercicio, distancia, agarre…) y meta rápida ──
 function markFmtVal(m, v){
   var u = (m.unit||'').toLowerCase();
-  if((m.better==='low' || /tiempo/i.test(m.name||'')) && (u==='min'||u==='')){ var t = Math.round(v*60), h = Math.floor(t/3600), mi = Math.floor(t%3600/60), sc = t%60; return (h?h+':'+('0'+mi).slice(-2):mi)+':'+('0'+sc).slice(-2); }
-  return fmtNum(v)+(m.unit?' '+m.unit:'');
+  if((m.better==='low' || /tiempo/i.test(m.name||'')) && (u==='min'||u==='') && !(m.k==='min' && m.better!=='low')){ var t = Math.round(v*60), h = Math.floor(t/3600), mi = Math.floor(t%3600/60), sc = t%60; return (h?h+':'+('0'+mi).slice(-2):mi)+':'+('0'+sc).slice(-2); }
+  return mkVal(m,v)+(m.unit?' '+m.unit:'');
 }
 function markRecordOf(reg, label){
   var ms = (reg.metrics||[]).filter(function(m){return (m.name||'').trim();});
   var es = regEntries(reg).filter(function(e){ return (e.label||'')===label && e.values; });
-  var lead = ms.find(function(m){ return m.better!=='none' && es.some(function(e){return e.values[m.id]!=null;}); });
+  var lead = ms.find(function(m){ return mkBetter(reg,label,m)!=='none' && es.some(function(e){return e.values[m.id]!=null;}); });
   if(!lead) return null;
+  var leadBetter = mkBetter(reg,label,lead);
   var withV = es.filter(function(e){return e.values[lead.id]!=null;}), best = null;
   var second = ms.find(function(m){ return m.id!==lead.id && /rep/i.test((m.unit||'')+' '+(m.name||'')); });
   withV.forEach(function(e){
     if(!best){ best = e; return; }
     var a = e.values[lead.id], b = best.values[lead.id];
-    var better = lead.better==='low' ? a<b : a>b;
+    var better = leadBetter==='low' ? a<b : a>b;
     if(a===b && second && (e.values[second.id]||0)>(best.values[second.id]||0)) better = true;
     if(better) best = e;
   });
@@ -9741,7 +10126,7 @@ function metricsStatsHTML(reg){
         return '<button type="button" onclick="setRegLabelFilter(\''+reg.id+'\',\''+p[0].replace(/\\/g,'\\\\').replace(/'/g,"\\'")+'\')" style="flex-shrink:0;padding:5px 11px;border:1.5px solid '+(on?reg.color:'var(--line)')+';background:'+(on?reg.color+'22':'transparent')+';color:'+(on?reg.color:'var(--muted)')+';border-radius:12px;font-size:12px;font-weight:600;cursor:pointer;font-family:Inter,sans-serif;white-space:nowrap;">'+esc(p[1])+'</button>';
       }).join('')+'</div>';
   }
-  html = regGoalsHTML(reg)+markRecordsHTML(reg, es, labels, sel)+html;
+  html = ((reg.items && !(reg.goals||[]).length) ? '' : regGoalsHTML(reg))+markRecordsHTML(reg, es, labels, sel)+html;
   (reg.metrics||[]).forEach(function(m){
     var series = fes.filter(function(e){return e.values && e.values[m.id]!=null;}).sort(function(a,b){return (a.date+(a.ts||0)).toString().localeCompare((b.date+(b.ts||0)).toString());});
     if(!series.length) return;
@@ -9757,14 +10142,15 @@ function metricsStatsHTML(reg){
       [['Promedio',fmtNum(Math.round(avg*100)/100)],['Mín',fmtNum(mnV)],['Máx',fmtNum(mxV)],['Total',fmtNum(Math.round(totV*100)/100)]].map(function(x){return '<div style="flex:1;min-width:58px;background:var(--paper);border-radius:8px;padding:5px 6px;text-align:center;"><div style="font-size:10px;color:var(--muted);">'+x[0]+'</div><div style="font-size:12px;font-weight:800;color:var(--ink);">'+x[1]+'</div></div>';}).join('')+
       (chg!=null?'<div style="flex:1;min-width:58px;background:var(--paper);border-radius:8px;padding:5px 6px;text-align:center;"><div style="font-size:10px;color:var(--muted);">Desde el inicio</div><div style="font-size:12px;font-weight:800;color:'+(chg===0?'var(--muted)':(chgGood?'var(--good)':'var(--bad)'))+';">'+(chg>0?'+':'')+chg+'%</div></div>':'')+
     '</div>';
+    if(m.scale==='cefr') miniStats = '';
     html += '<div style="background:var(--bg);border-radius:12px;padding:11px 12px;margin-bottom:10px;">'+
       '<div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:6px;">'+
         '<span style="font-size:13px;font-weight:700;color:var(--ink);">'+esc(m.name)+'</span>'+
         '<span style="font-size:11px;color:var(--muted);">'+series.length+' dato'+(series.length===1?'':'s')+'</span>'+
       '</div>'+
       '<div style="display:flex;gap:16px;margin-bottom:8px;">'+
-        '<div><div style="font-size:11px;color:var(--muted);">Último</div><div style="font-size:16px;font-weight:800;color:var(--ink);">'+fmtNum(lastV)+' <span style="font-size:11px;font-weight:600;color:var(--muted);">'+esc(m.unit||'')+'</span></div></div>'+
-        (rec?'<div><div style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:3px;">'+ico('trophy',11,2)+'Récord</div><div style="font-size:16px;font-weight:800;color:'+reg.color+';">'+fmtNum(rec.values[m.id])+' <span style="font-size:11px;font-weight:600;color:var(--muted);">'+esc(m.unit||'')+' · '+fmtShortDate(rec.date)+'</span></div></div>':'')+
+        '<div><div style="font-size:11px;color:var(--muted);">Último</div><div style="font-size:16px;font-weight:800;color:var(--ink);">'+mkVal(m,lastV)+' <span style="font-size:11px;font-weight:600;color:var(--muted);">'+esc(m.unit||'')+'</span></div></div>'+
+        (rec?'<div><div style="font-size:11px;color:var(--muted);display:flex;align-items:center;gap:3px;">'+ico('trophy',11,2)+'Récord</div><div style="font-size:16px;font-weight:800;color:'+reg.color+';">'+mkVal(m,rec.values[m.id])+' <span style="font-size:11px;font-weight:600;color:var(--muted);">'+esc(m.unit||'')+' · '+fmtShortDate(rec.date)+'</span></div></div>':'')+
       '</div>'+
       (isRec?'<div style="font-size:11px;font-weight:700;color:'+reg.color+';margin-bottom:6px;">¡Tu último dato es récord!</div>':'')+
       miniStats+
@@ -10195,7 +10581,7 @@ function regEntryRowHTML(reg, e, h){
     right = '<b style="color:'+(e.yes?'var(--good)':'var(--bad)')+';">'+(e.yes?'Sí':'No')+'</b>';
   } else {
     main = e.label || e.taskName || 'Registro';
-    right = '<span style="color:var(--ink-soft);font-weight:600;">'+((reg.metrics||[]).filter(function(m){return e.values&&e.values[m.id]!=null;}).map(function(m){return fmtNum(e.values[m.id])+' '+esc(m.unit||'');}).join(' · ')||(e.auto?('+'+(e.xp||0)+' XP'):''))+'</span>';
+    right = '<span style="color:var(--ink-soft);font-weight:600;">'+((reg.metrics||[]).filter(function(m){return e.values&&e.values[m.id]!=null;}).map(function(m){return mkVal(m,e.values[m.id])+' '+esc(m.unit||'');}).join(' · ')||(e.auto?('+'+(e.xp||0)+' XP'):''))+'</span>';
   }
   var on = !!h.picked[e.id];
   var chk = h.sel ? '<span style="width:20px;height:20px;border-radius:6px;border:2px solid '+(on?reg.color:'var(--muted-soft)')+';background:'+(on?reg.color:'transparent')+';color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:13px;line-height:1;">'+(on?'✓':'')+'</span>' : '';
@@ -10379,10 +10765,11 @@ function regViewBodyHTML(reg){
     return top + regTabsHTML(reg,[['resumen','Resumen'],['entradas','Historial']],tab) + (tab==='resumen' ? habitStatsHTML(reg) : entries);
   }
   if(['progreso','entradas'].indexOf(tab)===-1) tab = 'progreso';
-  return top + regTabsHTML(reg,[['progreso','Resumen'],['entradas','Historial']],tab) + (tab==='progreso' ? metricsStatsHTML(reg) : entries);
+  return top + regTabsHTML(reg,[['progreso','Resumen'],['entradas','Historial']],tab) + (tab==='progreso' ? mkProgressHTML(reg)+metricsStatsHTML(reg) : entries);
 }
 function openRegistryView(regId){
   var reg = regById(regId); if(!reg) return;
+  window._mkOpen = regId;
   if(clGateNeeded() && !window._gateOk && reg.kind==='finance'){ clGate(function(){ window._gateOk=true; try{ openRegistryView(regId); }finally{ window._gateOk=false; } }); return; }
   if(regLocked(reg)){ regLockedTap(); return; }
   removeOverlay('reg-view');
@@ -10423,7 +10810,7 @@ function renderRegistriesStatsCard(){
         (r.metrics||[]).forEach(function(m){
           if(m.better==='none') return;
           var vs = es.filter(function(e){return e.values&&e.values[m.id]!=null;}).map(function(e){return e.values[m.id];});
-          if(vs.length) recs.push('Récord '+esc(m.name)+' '+fmtNum(m.better==='high'?Math.max.apply(null,vs):Math.min.apply(null,vs))+' '+esc(m.unit||''));
+          if(vs.length) recs.push('Récord '+esc(m.name)+' '+mkVal(m,m.better==='high'?Math.max.apply(null,vs):Math.min.apply(null,vs))+' '+esc(m.unit||''));
         });
         if(recs.length) extra = '<div style="font-size:11px;color:var(--ink-soft);margin-top:3px;">'+recs.slice(0,3).join(' · ')+'</div>';
       }
@@ -14680,10 +15067,10 @@ function actType(id){ return ACT_TYPES.find(function(t){return t.id===id;}) || A
 function actLive(){ return (S.activities||[]).filter(function(a){return !a.del;}); }
 function mergeActivities(cloud){
   var map = {}; (S.activities||[]).forEach(function(a){ map[a.id]=a; });
-  (cloud.activities||[]).forEach(function(c){ var l = map[c.id]; if(!l) map[c.id] = c; else if((c.updatedAt||0)>(l.updatedAt||0)) map[c.id] = Object.assign({}, c, {route: l.route||c.route}); });
+  (cloud.activities||[]).forEach(function(c){ var l = map[c.id]; if(!l) map[c.id] = c; else if((c.updatedAt||0)>(l.updatedAt||0)) map[c.id] = Object.assign({}, c, {route: l.route||c.route}, l.hr ? {hr:l.hr} : {}, l.hrS ? {hrS:l.hrS} : {}); });
   S.activities = Object.keys(map).map(function(k){return map[k];});
 }
-function actCloud(){ return (S.activities||[]).map(function(a){ var o = Object.assign({}, a); delete o.route; return o; }); }
+function actCloud(){ return (S.activities||[]).map(function(a){ var o = Object.assign({}, a); delete o.route; delete o.hr; delete o.hrS; return o; }); }
 function actHav(a, b){
   var R = 6371000, r = Math.PI/180, dLa = (b[0]-a[0])*r, dLo = (b[1]-a[1])*r;
   var x = Math.sin(dLa/2)*Math.sin(dLa/2) + Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dLo/2)*Math.sin(dLo/2);
@@ -15389,7 +15776,21 @@ function actMapPaint(g, W, H, pts, opt, cv){
     for(var tx=Math.floor(left/256); tx<=Math.floor((left+W)/256); tx++){ var im = actTileImg(z, ((tx%n)+n)%n, ty, cv); if(im && opt.noTaint){ var _te = _tc[z+'/'+(((tx%n)+n)%n)+'/'+ty]; if(_te && _te.taint) im = null; } if(im) g.drawImage(im, Math.round(tx*256-left), Math.round(ty*256-top), 256, 256); } }
   var X = function(p){ return actMx(p[1],z)-left; }, Y = function(p){ return actMy(p[0],z)-top; }, lw = opt.lw||5, col = opt.color||'#169a3f';
   var trace = function(){ g.beginPath(); P.forEach(function(p,i){ var q = P[i-1], gap = i>0 && ((p[2]<1e9 && (p[2]-q[2])>90) || (p[2]>1e9 && (p[2]-q[2])>90000)); if(i===0 || gap) g.moveTo(X(p),Y(p)); else g.lineTo(X(p),Y(p)); }); };
-  g.lineJoin = 'round'; g.lineCap = 'round'; trace(); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = lw+4; g.stroke(); trace(); g.strokeStyle = col; g.lineWidth = lw; g.stroke();
+  g.lineJoin = 'round'; g.lineCap = 'round'; trace(); g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = lw+4; g.stroke();
+  var V = opt.vals && opt.vals.length===P.length ? opt.vals : null;
+  if(!V){ trace(); g.strokeStyle = col; g.lineWidth = lw; g.stroke(); }
+  else {
+    g.lineWidth = lw; var N = 20, cur = -1, open = false;
+    for(var si=1; si<P.length; si++){
+      var pa = P[si-1], pb = P[si], cut = (pb[2]<1e9 && (pb[2]-pa[2])>90) || (pb[2]>1e9 && (pb[2]-pa[2])>90000);
+      var bk = cut ? -1 : (V[si]==null ? -2 : Math.round(V[si]*(N-1)));
+      if(bk!==cur || cut){ if(open){ g.stroke(); open = false; } cur = bk; }
+      if(cut) continue;
+      if(!open){ g.beginPath(); g.moveTo(X(pa),Y(pa)); g.strokeStyle = bk<0 ? '#8d877b' : actHeat(bk/(N-1)); open = true; }
+      g.lineTo(X(pb),Y(pb));
+    }
+    if(open) g.stroke();
+  }
   var dot = function(p, r, f){ g.beginPath(); g.arc(X(p),Y(p),r+2,0,7); g.fillStyle = '#fff'; g.fill(); g.beginPath(); g.arc(X(p),Y(p),r,0,7); g.fillStyle = f; g.fill(); };
   if(P.length>1) dot(P[0], lw*.9, '#2bb673');
   var en = P[P.length-1]; if(opt.live){ g.beginPath(); g.arc(X(en),Y(en),lw*2.8,0,7); g.fillStyle = col+'33'; g.fill(); }
@@ -15456,13 +15857,181 @@ function actDrawRoute(ctx, pts, box, color, lw, dot){
   if(dot){ var e = P[P.length-1]; ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(X(e),Y(e),lw*1.1,0,7); ctx.fill(); if(typeof dot==='string'){ ctx.lineWidth = lw*.55; ctx.strokeStyle = dot; ctx.stroke(); } }
   ctx.restore();
 }
+// ── Ruta coloreada por ritmo, latidos o altitud ──
+function actHeat(t){
+  var c = [[143,168,138],[217,180,90],[165,71,61]], x = Math.max(0, Math.min(1, t))*2, i = x<1 ? 0 : 1, f = x-i, A = c[i], B = c[i+1];
+  return 'rgb('+Math.round(A[0]+(B[0]-A[0])*f)+','+Math.round(A[1]+(B[1]-A[1])*f)+','+Math.round(A[2]+(B[2]-A[2])*f)+')';
+}
+// Valores por punto de la ruta. Devuelve {raw, vals(0..1), lo, hi} o null si no alcanza para colorear.
+function actMapSeries(a, mode){
+  var P = (a.route||[]).filter(function(p){ return p && isFinite(p[0]) && isFinite(p[1]); }); if(P.length<3) return null;
+  var raw = [];
+  if(mode==='alt'){ raw = P.map(function(p){ return p[3]==null ? null : +p[3]; }); }
+  else if(mode==='hr'){
+    var H = a.hrS||[]; if(H.length<3) return null; var j = 0;
+    raw = P.map(function(p){
+      var s = p[2]; while(j<H.length-1 && H[j+1][0]<=s) j++;
+      while(j>0 && H[j][0]>s) j--;
+      var h0 = H[j], h1 = H[Math.min(H.length-1, j+1)];
+      if(s<h0[0]) return h0[0]-s<90 ? h0[1] : null;
+      if(h1[0]<=h0[0] || s>h1[0]) return s-h1[0]<90 ? h1[1] : null;
+      if(h1[0]-h0[0]>180) return null;
+      return h0[1] + (h1[1]-h0[1])*(s-h0[0])/(h1[0]-h0[0]);
+    });
+  } else {
+    var cum = [0]; for(var i=1;i<P.length;i++) cum.push(cum[i-1] + ((P[i][2]-P[i-1][2])>90 ? 0 : actHav(P[i-1],P[i])));
+    var lo0 = 0, hi0 = 0;
+    raw = P.map(function(p,i){
+      while(p[2]-P[lo0][2]>15) lo0++; if(hi0<i) hi0 = i; while(hi0<P.length-1 && P[hi0][2]-p[2]<15) hi0++;
+      var x = Math.min(lo0, Math.max(0,i-1)), y = Math.max(hi0, Math.min(P.length-1,i+1)), dt = P[y][2]-P[x][2];
+      return dt>0 && dt<180 ? (cum[y]-cum[x])/dt : null;
+    });
+  }
+  var ok = raw.filter(function(v){ return v!=null && isFinite(v); }); if(ok.length < Math.max(3, P.length*0.5)) return null;
+  var so = ok.slice().sort(function(x,y){return x-y;}), lo = so[Math.floor(so.length*0.05)], hi = so[Math.min(so.length-1, Math.floor(so.length*0.95))];
+  if(mode==='alt' && so[so.length-1]-so[0]<6) return null;
+  if(mode==='alt'){ lo = so[0]; hi = so[so.length-1]; }
+  if(!(hi>lo)) return null;
+  return {lo:lo, hi:hi, vals:raw.map(function(v){ return v==null ? null : Math.max(0, Math.min(1, (v-lo)/(hi-lo))); })};
+}
+function actMapModes(a){
+  var kmh = actType(a.type).unit==='kmh', out = [];
+  [['pace', kmh?'Velocidad':'Ritmo'], ['hr','Latidos'], ['alt','Altitud']].forEach(function(m){ var s = actMapSeries(a, m[0]); if(s) out.push({id:m[0], name:m[1], s:s}); });
+  return out;
+}
+function actMapMode(a, modes){
+  var want = ACTV && ACTV.colorBy; if(!want){ try{ want = localStorage.getItem('og6-actcolor'); }catch(e){} }
+  return modes.filter(function(m){ return m.id===want; })[0] || modes[0] || null;
+}
+function actColorBy(id){ if(!ACTV) return; ACTV.colorBy = id; try{ localStorage.setItem('og6-actcolor', id); }catch(e){} actSumDraw(); }
+function actLegendHTML(a, modes, m){
+  if(!m) return '';
+  var kmh = actType(a.type).unit==='kmh', s = m.s, l, r;
+  if(m.id==='alt'){ l = 'más bajo · '+Math.round(s.lo)+' m'; r = 'más alto · '+Math.round(s.hi)+' m'; }
+  else if(m.id==='hr'){ l = 'menos · '+Math.round(s.lo); r = 'más · '+Math.round(s.hi)+' lpm'; }
+  else if(kmh){ l = 'más lento · '+(s.lo*3.6).toFixed(1).replace('.',','); r = 'más rápido · '+(s.hi*3.6).toFixed(1).replace('.',',')+' km/h'; }
+  else { l = 'más lento'+(s.lo>0.3 ? ' · '+actFmtPace(1000/s.lo,1) : ''); r = 'más rápido'+(s.hi>0.3 ? ' · '+actFmtPace(1000/s.hi,1)+' /km' : ''); }
+  var tabs = modes.length>1 ? '<div role="group" aria-label="Colorear la ruta por" style="display:flex;gap:8px;margin-bottom:10px;">'+modes.map(function(x){ var on = x.id===m.id; return '<button type="button" data-colorby="'+x.id+'" aria-pressed="'+on+'" onclick="actColorBy(\''+x.id+'\')" style="flex:1;padding:8px;border-radius:6px;cursor:pointer;font-family:Inter,sans-serif;font-size:13px;font-weight:700;border:1.5px solid '+(on?'var(--accent)':'var(--line)')+';background:'+(on?'var(--accent-bg)':'transparent')+';color:'+(on?'var(--accent-text)':'var(--ink-soft)')+';">'+x.name+'</button>'; }).join('')+'</div>' : '';
+  return '<div style="margin:-4px 0 14px;">'+tabs+'<div style="height:6px;border-radius:3px;background:linear-gradient(90deg,#8fa88a,#d9b45a,#a5473d);"></div><div style="display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums;"><span>'+l+'</span><span style="text-align:right;">'+r+'</span></div></div>';
+}
+// ── Recorrido guardado por el reloj en Health Connect ──
+var _rtState = {}, _rtBusy = {};
+function actRouteCan(a){ return !!(a && a.src==='hc' && a.hcId && (a.route||[]).length<2 && actHasDist(a) && Platform.health && Platform.health.routeAvailable && Platform.health.routeAvailable() && Date.now()-(a.startedAt||0) < 30*86400000); }
+function actRouteApply(a, points){
+  var t0 = a.startedAt, P = (points||[]).filter(function(p){ return p && isFinite(p[0]) && isFinite(p[1]) && isFinite(p[2]) && Math.abs(p[0])<=90 && Math.abs(p[1])<=180; })
+    .map(function(p){ return [+p[0], +p[1], +p[2], p[3]==null ? null : Math.round(+p[3])]; }).sort(function(x,y){ return x[2]-y[2]; });
+  if(P.length<2) return false;
+  var mx = actType(a.type).maxMs;
+  try{
+    var sp = actSplits(P, mx);
+    if(sp.s.length){ a.splits = sp.s; a.spG = sp.g; if(sp.rest) a.spRest = sp.rest; }
+    var vm = actVmax(P, mx); if(vm) a.vmax = vm;
+    if(!a.gain){ var g = sp.g.reduce(function(x,y){return x+y;},0) + (sp.rest ? sp.rest.g : 0); if(g>0) a.gain = g; }
+  }catch(e){}
+  // muestreo parejo en el tiempo (no por forma): así el color por tramo sigue siendo fiel y las rectas largas no parecen cortes
+  var step = Math.max(1, Math.ceil(P.length/900));
+  a.route = P.filter(function(p,i){ return i%step===0 || i===P.length-1; }).map(function(p){ return [Math.round(p[0]*1e5)/1e5, Math.round(p[1]*1e5)/1e5, Math.round((p[2]-t0)/1000), p[3]]; });
+  a.updatedAt = Date.now(); return true;
+}
+function actRouteFetch(a, ask){
+  if(!actRouteCan(a) || _rtBusy[a.id]) return;
+  _rtBusy[a.id] = 1;
+  var redraw = function(){ if(ACTV && ACTV.a===a && document.getElementById('act-sum')) actSumDraw(); };
+  Platform.health.route(a.hcId, ask).then(function(r){
+    delete _rtBusy[a.id];
+    if(r.status==='ok' && actRouteApply(a, r.points)){
+      delete _rtState[a.id]; saveState(); redraw(); try{ render(); }catch(e){}
+      if(a.hrAvg && !a.hrS) actVitalsFetch(a).then(redraw);
+      return;
+    }
+    _rtState[a.id] = r.status; redraw();
+    if(ask && r.status==='consent') toast('No se autorizó el recorrido');
+    else if(ask && r.status==='error') toast('No se pudo leer el recorrido');
+  });
+}
+function actRouteHTML(a){
+  if(!actRouteCan(a)) return '';
+  var st = _rtState[a.id];
+  if(st==='consent') return '<button type="button" class="cbtn" style="width:100%;margin-bottom:14px;" onclick="actRouteFetch(ACTV.a,true)">Traer el recorrido del reloj</button>';
+  if(st==='none') return '<div style="font-size:12px;color:var(--muted);text-align:center;margin-bottom:14px;">Este entreno no tiene recorrido guardado en Health Connect.</div>';
+  if(st==='error') return '<button type="button" class="cbtn" style="width:100%;margin-bottom:14px;" onclick="actRouteFetch(ACTV.a,false)">Reintentar la lectura del recorrido</button>';
+  return '';
+}
+
+// ── Latidos y calorías desde Health Connect ──
+var _vitPerm = null, _vitBusy = {};
+function actVitalsCan(a){ return !!(a && a.startedAt && Platform.health && Platform.health.available() && Platform.health.vitals && Date.now()-a.startedAt < 30*86400000); }
+function actVitalsApply(a, r){
+  var changed = false, hr = ((r && r.hr)||[]).filter(function(x){ return x.v>25 && x.v<250 && isFinite(x.t); });
+  if(hr.length){
+    // Si hay varias fuentes, se usa la del entreno o, si no, la que más datos tiene (evita mezclar dos relojes).
+    var by = {}; hr.forEach(function(x){ (by[x.src] = by[x.src]||[]).push(x); });
+    var use = (a.hcSrc && by[a.hcSrc]) || by[Object.keys(by).sort(function(x,y){ return by[y].length-by[x].length; })[0]];
+    use.sort(function(x,y){ return x.t-y.t; });
+    var sum = 0, mx = 0; use.forEach(function(x){ sum += x.v; if(x.v>mx) mx = x.v; });
+    var avg = Math.round(sum/use.length); mx = Math.round(mx);
+    var t0 = use[0].t, span = Math.max(1, use[use.length-1].t - t0), b = [];
+    use.forEach(function(x){ var i = Math.min(59, Math.floor((x.t-t0)/span*60)); (b[i] = b[i]||[]).push(x.v); });
+    var bt = {}; use.forEach(function(x){ var s = (x.t - a.startedAt)/1000, k = Math.floor(s/Math.max(10,(a.sec||600)/240)); var g = bt[k] || (bt[k]=[0,0,0]); g[0]+=s; g[1]+=x.v; g[2]++; });
+    a.hrS = Object.keys(bt).map(Number).sort(function(x,y){return x-y;}).map(function(k){ var g = bt[k]; return [Math.round(g[0]/g[2]), Math.round(g[1]/g[2])]; });
+    var serie = b.filter(Boolean).map(function(g){ return Math.round(g.reduce(function(p,q){return p+q;},0)/g.length); });
+    if(a.hrAvg!==avg || a.hrMax!==mx) changed = true;
+    a.hrAvg = avg; a.hrMax = mx; a.hr = serie;
+  }
+  // Calorías del reloj: solo si aún son una estimación y no las corregiste a mano.
+  if(r && r.kcal>0 && a.src==='hc' && a.kcalSrc!=='hc' && !a.kcalManual && (a.kcal==null || a.kcal===actKcal(a.type, a.km, a.kg))){
+    a.kcal = Math.round(r.kcal); a.kcalSrc = 'hc'; changed = true;
+    var h = (S.timerHistory||[]).find(function(x){ return x.id===a.histId || x.actId===a.id; }); if(h) h.kcal = a.kcal;
+  }
+  return changed;
+}
+function actVitalsFetch(a){
+  if(!actVitalsCan(a) || _vitBusy[a.id]) return Promise.resolve(false);
+  _vitBusy[a.id] = 1;
+  return Platform.health.vitals(a.startedAt, a.startedAt + (a.sec||0)*1000, a.hcId||null).then(function(r){
+    delete _vitBusy[a.id];
+    var had = !!a.hr, hadS = !!a.hrS, changed = actVitalsApply(a, r);
+    if(changed){ a.updatedAt = Date.now(); saveState(); }
+    else if((!had && a.hr) || (!hadS && a.hrS)) saveState();
+    return changed || (!had && !!a.hr) || (!hadS && !!a.hrS);
+  }).catch(function(){ delete _vitBusy[a.id]; return false; });
+}
+function actVitalsRefresh(a){
+  if(!actVitalsCan(a)) return;
+  Platform.health.vitalsPermission().then(function(p){
+    _vitPerm = p; var redraw = function(){ if(ACTV && ACTV.a===a && document.getElementById('act-sum')) actSumDraw(); };
+    redraw();
+    if((p.hr || p.kcal) && (!a.hr || (p.hr && !a.hrS && (a.route||[]).length>1) || (a.src==='hc' && a.kcalSrc!=='hc'))) actVitalsFetch(a).then(function(ch){ if(ch){ redraw(); try{ render(); }catch(e){} } });
+  });
+}
+function actVitalsConnect(){
+  var a = ACTV && ACTV.a; if(!a) return;
+  hcDisclosure().then(function(ok){
+    if(!ok) return;
+    return Platform.health.connect().then(function(){ return Platform.health.vitalsPermission(); }).then(function(p){
+      _vitPerm = p;
+      if(!p.hr && !p.kcal){ toast('Sin permiso. Puedes darlo en Health Connect → Permisos de apps → Gramifica'); return; }
+      return actVitalsFetch(a).then(function(){ actSumDraw(); try{ render(); }catch(e){} toast(a.hrAvg ? '✓ Datos del reloj agregados' : 'No hay latidos guardados para este entreno'); });
+    });
+  });
+}
+function actVitalsHTML(a){
+  var h = '';
+  if(a.hrAvg){
+    h += '<div style="border:1px solid var(--line-soft);border-radius:12px;padding:11px 14px;margin-bottom:14px;"><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;"><span style="font-size:13px;font-weight:800;color:var(--ink);">Latidos</span><span style="font-size:13px;color:var(--muted);"><b style="color:var(--ink);">'+a.hrAvg+'</b> prom.'+(a.hrMax?' · <b style="color:var(--ink);">'+a.hrMax+'</b> máx.':'')+'</span></div>'+
+      (a.hr && a.hr.length>2 ? '<div style="margin-top:6px;">'+svgLine(a.hr.map(function(v){return {v:v};}), '#a5473d')+'</div>' : '')+'</div>';
+  }
+  if(actVitalsCan(a) && _vitPerm && (!_vitPerm.hr || !_vitPerm.kcal) && hcLS('og6-hc-since')) h += '<button type="button" class="cbtn" style="width:100%;margin-bottom:14px;" onclick="actVitalsConnect()">Traer latidos y calorías del reloj</button>';
+  return h;
+}
+
 // ── Resumen y tarjetas ──
 var ACTV = null;
 function openActSummary(id){
   var a = (S.activities||[]).find(function(x){return x.id===id;}); if(!a) return;
   ACTV = {a:a, design:'clasico', size:1, photo:null, transparent:false, mark:true, map:actMapOn()};
   removeOverlay('act-sum'); var ov = document.createElement('div'); ov.className='overlay'; ov.id='act-sum'; ov.addEventListener('click',function(e){ if(e.target===ov) removeOverlay('act-sum'); });
-  document.body.appendChild(ov); actSumDraw();
+  document.body.appendChild(ov); actSumDraw(); actVitalsRefresh(a); actRouteFetch(a, false);
 }
 // ¿Esta actividad se mide en distancia? Correr, caminar y ciclismo siempre; «Otra» solo si tiene ruta/km o es de un tipo de desplazamiento (senderismo, natación, remo…).
 var ACT_DIST_HC = /run|walk|hik|cycl|bik|swim|row|ski|skat|paddl|kayak|wheel|trail|snowshoe|surf/i;
@@ -15492,7 +16061,7 @@ function actEditSave(){
   var a = ACTV && ACTV.a; if(!a) return; var g = function(id){ var e = document.getElementById(id); return e ? e.value : null; };
   var kmS = g('ae-km'), kcS = g('ae-kcal');
   if(kmS!==null){ var km = parseFloat(String(kmS).replace(/\s/g,'').replace(',','.')); if(km>0 && Math.abs(km-(a.km||0))>0.0005) hcSetKm(a, km, true); }
-  if(kcS!==null){ var kc = parseFloat(String(kcS).replace(',','.')); if(kc>=0 && String(kcS).trim()!=='' && Math.round(kc)!==Math.round(a.kcal||0)){ a.kcal = Math.round(kc); var h = (S.timerHistory||[]).find(function(x){ return x.id===a.histId || x.actId===a.id; }); if(h) h.kcal = a.kcal; } }
+  if(kcS!==null){ var kc = parseFloat(String(kcS).replace(',','.')); if(kc>=0 && String(kcS).trim()!=='' && Math.round(kc)!==Math.round(a.kcal||0)){ a.kcal = Math.round(kc); a.kcalManual = true; var h = (S.timerHistory||[]).find(function(x){ return x.id===a.histId || x.actId===a.id; }); if(h) h.kcal = a.kcal; } }
   if(ACTV.feel!=null) a.feel = ACTV.feel;
   a.updatedAt = Date.now(); saveState(); try{ render(); }catch(e){} actSumDraw(); toast('✓ Guardado');
 }
@@ -15507,14 +16076,16 @@ function actSumDraw(){
   if(actDiffOn(a.diff)) tiles.push('<div style="grid-column:1/-1;background:var(--accent-bg);border-radius:12px;padding:11px 14px;"><div style="font-size:11px;color:var(--accent-text);font-weight:700;">Dificultad añadida</div><div style="font-size:15px;font-weight:800;color:var(--ink);margin-top:2px;">'+esc(actDiffTxt(a.diff))+'</div>'+(actDiffBonus(a.diff)>0?'<div style="font-size:12px;color:var(--accent-text);margin-top:3px;">+'+Math.round(actDiffBonus(a.diff)*100)+' % de experiencia en Entrenar</div>':'')+'</div>');
   var al = (a.route||[]).filter(function(p){return p[3]!=null;}).map(function(p){return p[3];}); if(al.length>5) tiles.push(tl('Altitud máx.', Math.max.apply(null,al)+' m'));
   var hasMap = a.route && a.route.length>=2;
+  var _modes = hasMap ? actMapModes(a) : [], _mm = actMapMode(a, _modes);
   var keep = document.getElementById('act-name'), nm = keep ? keep.value : a.name;
   var _c1 = actCol(a.type)[1], _cell2 = function(v,l){ return '<div><div style="font-size:22px;font-weight:800;color:var(--ink);letter-spacing:-.01em;">'+v+'</div><div style="font-size:12px;color:var(--muted);margin-top:1px;">'+l+'</div></div>'; };
   var _best = _bs==null ? '—' : (ty.unit==='kmh' ? (3600/_bs).toFixed(1).replace('.',',') : actFmtPace(_bs,1));
   brPutSheet(ov, '<div class="sheet"><div style="position:relative;border-radius:16px;overflow:hidden;background:linear-gradient(170deg,#0f1613,#15271e);color:#fff;padding:14px 16px 18px;margin-bottom:14px;"><canvas id="act-hero" style="position:absolute;inset:0;width:100%;height:100%;"></canvas><div style="position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px;"><button onclick="removeOverlay(\'act-sum\')" aria-label="Cerrar" style="width:38px;height:38px;border-radius:19px;border:none;background:rgba(255,255,255,.14);color:#fff;font-size:20px;cursor:pointer;">×</button><div style="text-align:center;min-width:0;"><input id="act-name" class="finp" maxlength="30" value="'+esc(nm)+'" onchange="actRename(this.value)" style="margin:0;font-weight:800;font-size:15px;border:none;border-bottom:1.5px dashed rgba(255,255,255,.4);padding:0 0 2px;background:transparent;color:#fff;text-align:center;width:100%;" placeholder="Ponle nombre"/><div style="font-size:12px;opacity:.7;">'+esc(timerHistDayLabel(a.date))+'</div></div><button onclick="actCardOut(true)" aria-label="Compartir" style="width:38px;height:38px;border-radius:19px;border:none;background:rgba(255,255,255,.14);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4M5 12v7a2 2 0 002 2h10a2 2 0 002-2v-7"/></svg></button></div><div style="position:relative;margin-top:62px;display:flex;align-items:baseline;gap:8px;"><span style="font-size:60px;font-weight:800;letter-spacing:-.03em;line-height:1;">'+(st.dist?st.km:st.time)+'</span><span style="font-size:17px;opacity:.8;font-weight:700;">'+(st.dist?'km':'duración')+'</span></div>'+(st.dist&&_bs!=null?'<div style="position:relative;display:inline-block;margin-top:10px;background:#f6c344;color:#3b2a00;border-radius:12px;padding:5px 12px;font-size:12px;font-weight:800;">Mejor km · '+_best+'</div>':'')+'</div>'+
     '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px 8px;margin-bottom:16px;">'+(st.dist ? _cell2(st.time,'tiempo')+_cell2(st.pace,st.paceL==='/km'?'ritmo /km':st.paceL)+_cell2(a.kcal!=null?a.kcal:'—','kcal')+_cell2(actFmtTime(a.movSec||a.sec),'en movimiento')+_cell2(a.gain>0?'+'+a.gain+' m':'—','desnivel')+_cell2(_best,ty.unit==='kmh'?'mejor km/h':'mejor km') : _cell2(st.time,'tiempo')+(a.kcal!=null?_cell2(a.kcal,'kcal'):'')+(a.hrAvg?_cell2(a.hrAvg,'pulso medio'):'')) +'</div>'+
-    (hasMap ? '<div style="border-radius:16px;overflow:hidden;margin-bottom:14px;height:220px;border:1px solid var(--line-soft);position:relative;"><canvas id="act-map" style="width:100%;height:100%;display:block;"></canvas>'+actMapBtnHTML()+'</div>' : (st.dist ? '<div style="font-size:12px;color:var(--muted);text-align:center;margin-bottom:14px;">La ruta está solo en el dispositivo donde se grabó.</div>' : ''))+
+    (hasMap ? '<div style="border-radius:16px;overflow:hidden;margin-bottom:14px;height:220px;border:1px solid var(--line-soft);position:relative;"><canvas id="act-map" style="width:100%;height:100%;display:block;"></canvas>'+actMapBtnHTML()+'</div>'+actLegendHTML(a,_modes,_mm) : (st.dist && a.src!=='hc' ? '<div style="font-size:12px;color:var(--muted);text-align:center;margin-bottom:14px;">La ruta está solo en el dispositivo donde se grabó.</div>' : ''))+
+    actRouteHTML(a)+
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;">'+tiles.join('')+'</div>'+
-    actSplitsHTML(a)+actElevHTML(a)+actEditHTML(a)+
+    actVitalsHTML(a)+actSplitsHTML(a)+actElevHTML(a)+actEditHTML(a)+
     '<div style="font-weight:800;font-size:14px;color:var(--ink);margin:4px 0 8px;">Imagen para compartir</div>'+
     '<div style="display:flex;justify-content:center;margin-bottom:14px;"><canvas id="act-card" style="max-width:100%;max-height:42vh;border-radius:12px;box-shadow:0 4px 20px rgba(0,0,0,.2);"></canvas></div>'+
     '<div style="display:flex;gap:8px;"><button class="cbtn" style="flex:1;" onclick="actCardOut(false)">Descargar</button><button class="sbtn" style="flex:1.4;" onclick="actCardOut(true)">Compartir</button></div>'+
@@ -15522,7 +16093,7 @@ function actSumDraw(){
     '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">'+QC_SIZES.map(function(z,i){return chip(ACTV.size===i, z[0], 'ACTV.size='+i+';actSumDraw()');}).join('')+chip(ACTV.transparent,'Fondo transparente','ACTV.transparent=!ACTV.transparent;actSumDraw()')+chip(ACTV.map&&actMapOn(),'Mapa de fondo','ACTV.map=!ACTV.map;if(ACTV.map&&!actMapOn())actMapToggle(actSumDraw);else actSumDraw()')+'</div>'+shareBrandChipsHTML('actSumDraw')+
     '<div style="font-size:12px;color:var(--muted);margin-bottom:4px;">Poner tus datos sobre una foto:</div><input type="file" accept="image/*" onchange="actCardPhoto(this)" style="font-size:13px;"/></div></details>'+
     '<details class="st-adv"><summary>Más opciones</summary><div style="display:flex;flex-direction:column;gap:8px;padding-bottom:14px;">'+(st.dist?'<button class="cbtn" onclick="actGpxOut()">Exportar GPX</button>':'')+'<button class="cbtn" onclick="openTimerHistToReg(\''+esc(a.histId||'')+'\')">Anotar en un registro</button><button class="cbtn" style="color:var(--bad);" onclick="actDelete(\''+a.id+'\')">Eliminar actividad</button></div></details></div>');
-  if(hasMap) actMapDraw(document.getElementById('act-map'), a.route, {color:actCol(a.type)[1], follow:false});
+  if(hasMap) actMapDraw(document.getElementById('act-map'), a.route, {color:actCol(a.type)[1], follow:false, vals:_mm?_mm.s.vals:null});
   var _hc = document.getElementById('act-hero'); if(_hc && hasMap){ var _r = _hc.getBoundingClientRect(), _d = window.devicePixelRatio||1; _hc.width = _r.width*_d; _hc.height = _r.height*_d; var _x = _hc.getContext('2d'); _x.scale(_d,_d); try{ actDrawRoute(_x, a.route, {x:_r.width*.38,y:56,w:_r.width*.58,h:_r.height-70}, '#3ddc84', 4, true); }catch(e){} }
   actCardRender(document.getElementById('act-card'));
   setTimeout(function(){ var m = document.getElementById('act-map'); if(m && m._mp) actMapDraw(m, m._mp.pts, m._mp.opt); }, 450);
@@ -15729,6 +16300,7 @@ function actCreateHealth(w, type, review){
   try{ actCheckRecords(act); }catch(x){}
   try{ marksFeedAct(act, true); }catch(x){}
   try{ actFeedSkills(act); }catch(x){}
+  setTimeout(function(){ actVitalsFetch(act); }, 0);
   return act;
 }
 // ── Importación automática: al abrir la app (o volver a ella) se importan los entrenos NUEVOS desde que se conectó Health Connect.
@@ -15937,20 +16509,20 @@ function revNext(){ if(revPending().length){ var n = revPending()[0]; revInit(n)
 // Aviso destacado ANTES del permiso de Health Connect (exigido por Google Play): qué se lee, para qué y qué NO se hace.
 function hcDisclosure(){
   return new Promise(function(res){
-    if(hcLS('og6-hc-disc')==='1'){ res(true); return; }
+    if(hcLS('og6-hc-disc3')==='1'){ res(true); return; }
     removeOverlay('hc-disc');
     var ov = document.createElement('div'); ov.className='overlay'; ov.id='hc-disc'; ov.style.zIndex = 950;
-    function done(v){ if(v) hcLS('og6-hc-disc','1'); removeOverlay('hc-disc'); res(v); }
+    function done(v){ if(v) hcLS('og6-hc-disc3','1'); removeOverlay('hc-disc'); res(v); }
     ov.addEventListener('click', function(e){ if(e.target===ov) done(false); });
     ov.innerHTML = '<div class="sheet" style="max-height:92vh;overflow-y:auto;">'+
       '<div class="serif" style="font-weight:700;font-size:21px;margin-bottom:6px;">Conectar con Health Connect</div>'+
       '<div style="font-size:13px;color:var(--ink-soft);line-height:1.55;margin-bottom:10px;">Gramifica puede traer a tu historial de <b>Entrenar</b> los entrenamientos que tu reloj u otras apps guardaron en Health Connect.</div>'+
       '<div style="font-size:12px;font-weight:800;color:var(--ink);margin:10px 0 4px;">Qué leeremos (solo lectura, con tu permiso)</div>'+
-      '<div style="font-size:13px;color:var(--ink-soft);line-height:1.6;">• Tus entrenamientos: tipo, fecha y hora, y duración<br>• La distancia de esos entrenamientos (por ejemplo, los km de un trote)<br>De los últimos 30 días y, después, los nuevos.</div>'+
+      '<div style="font-size:13px;color:var(--ink-soft);line-height:1.6;">• Tus entrenamientos: tipo, fecha y hora, y duración<br>• La distancia de esos entrenamientos (por ejemplo, los km de un trote)<br>• El recorrido (GPS) de un entreno, si tu reloj lo guardó; queda solo en este teléfono<br>• Los latidos del corazón y las calorías durante esos entrenamientos<br>De los últimos 30 días y, después, los nuevos.</div>'+
       '<div style="font-size:12px;font-weight:800;color:var(--ink);margin:12px 0 4px;">Para qué lo usamos</div>'+
       '<div style="font-size:13px;color:var(--ink-soft);line-height:1.6;">Para mostrar esos entrenos en tu historial, sumarlos a tu progreso y evitar duplicados con los que ya registraste.</div>'+
       '<div style="font-size:12px;font-weight:800;color:var(--ink);margin:12px 0 4px;">Qué no hacemos</div>'+
-      '<div style="font-size:13px;color:var(--ink-soft);line-height:1.6;">No escribimos nada en Health Connect. No vendemos ni compartimos estos datos con terceros y no los usamos para publicidad. Quedan guardados como actividades de tu cuenta y se borran junto con ella.</div>'+
+      '<div style="font-size:13px;color:var(--ink-soft);line-height:1.6;">No escribimos nada en Health Connect. No vendemos ni compartimos estos datos con terceros y no los usamos para publicidad. Quedan guardados como actividades de tu cuenta y se borran junto con ella. La curva de latidos queda solo en este teléfono; en tu cuenta se guardan el promedio, el máximo y las calorías.</div>'+
       '<div style="font-size:12px;color:var(--muted);line-height:1.5;margin:12px 0;">Puedes quitar el permiso cuando quieras en Health Connect → Permisos de apps → Gramifica. Más detalle en la política de privacidad.</div>'+
       '<button class="sbtn" style="width:100%;" id="hc-disc-ok">Continuar</button>'+
       '<button type="button" id="hc-disc-no" style="width:100%;background:none;border:none;color:var(--ink-soft);font-size:14px;font-weight:700;padding:12px;cursor:pointer;">Ahora no</button></div>';
@@ -29233,7 +29805,7 @@ function qaBodyHTML(){
   }).join('')+(featureLocked('coleccion')?'':'<button onclick="qaSelectReg(\'__col\')" style="flex-shrink:0;padding:7px 12px;border-radius:8px;border:1.5px dashed var(--line);background:var(--paper);color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">+ Libro, película…</button>')+'</div>';
   var rec = qaRecents(reg); QA._recents = rec;
   var recHTML = rec.length ? '<div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:6px 0 6px;">Recientes</div><div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;margin-bottom:4px;">'+rec.map(function(e,i){
-    var sub = reg.kind==='finance' ? (e.dir==='in'?'+':'−')+fmtMoney(e.amount,reg.currency).replace('−','') : (reg.metrics||[]).filter(function(m){return e.values&&e.values[m.id]!=null;}).map(function(m){return fmtNum(e.values[m.id])+(m.unit?' '+esc(m.unit):'');}).join(' · ');
+    var sub = reg.kind==='finance' ? (e.dir==='in'?'+':'−')+fmtMoney(e.amount,reg.currency).replace('−','') : (reg.metrics||[]).filter(function(m){return e.values&&e.values[m.id]!=null;}).map(function(m){return mkVal(m,e.values[m.id])+(m.unit?' '+esc(m.unit):'');}).join(' · ');
     return '<button onclick="qaRecent('+i+')" style="flex-shrink:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:7px 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);cursor:pointer;font-family:Inter,sans-serif;text-align:left;"><span style="font-size:13px;font-weight:700;color:var(--ink);max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(e.label)+'</span><span style="font-size:11px;color:var(--muted);">'+sub+'</span></button>';
   }).join('')+'</div>' : '';
   var labels = {}; regEntries(reg).forEach(function(e){ if(e.label) labels[e.label]=1; });
@@ -29253,11 +29825,20 @@ function qaBodyHTML(){
     var big = function(yes){ var col=yes?'var(--good)':'var(--bad)', on=cur===yes; return '<button onclick="qaHabit('+yes+')" style="flex:1;padding:18px 8px;border-radius:12px;border:2px solid '+col+';background:'+(on?col:'transparent')+';color:'+(on?'#fff':col)+';font-size:17px;font-weight:800;cursor:pointer;font-family:Inter,sans-serif;">'+(yes?'Sí':'No')+'</button>'; };
     return head+chips+'<div style="font-size:13px;color:var(--ink-soft);margin-bottom:10px;">¿Lo cumpliste?</div><div style="display:flex;gap:10px;">'+big(true)+big(false)+'</div>'+dateRow;
   }
-  var mets = (reg.metrics||[]).filter(function(m){return (m.name||'').trim();});
-  return head+chips+recHTML+
-    '<input id="qa-label" class="finp" type="text" autocomplete="off" placeholder="'+esc(reg.labelHint||'Concepto (opcional)')+'" value="'+esc(QA.label)+'" oninput="QA.label=this.value;sugUpdate(\'qa-label\')" onfocus="sugUpdate(\'qa-label\')" style="margin:6px 0 10px;"/>'+dl+
-    mets.map(function(m){ return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><span style="font-size:13px;font-weight:600;color:var(--ink);flex:1;min-width:0;">'+esc(m.name)+'</span><input id="qa-m-'+m.id+'" class="finp" type="text" inputmode="decimal" placeholder="0" value="'+(QA.values[m.id]!=null?esc(String(QA.values[m.id])):'')+'" oninput="QA.values[\''+m.id+'\']=this.value" style="width:110px;margin:0;text-align:right;font-size:16px;font-weight:700;"/><span style="font-size:12px;color:var(--muted);width:44px;">'+esc(m.unit||'')+'</span></div>'; }).join('')+
+  if((reg.items||[]).length && !QA.label && !QA._mkTouched) QA.label = reg.items[0].name;
+  return head+chips+recHTML+'<div id="qa-mk-chips">'+mkChips(reg, QA.label, 'qaMkPick')+'</div>'+
+    '<input id="qa-label" class="finp" type="text" autocomplete="off" placeholder="'+esc(reg.labelHint||'Concepto (opcional)')+'" value="'+esc(QA.label)+'" oninput="QA.label=this.value;QA._mkTouched=1;qaMkSync();sugUpdate(\'qa-label\')" onfocus="sugUpdate(\'qa-label\')" style="margin:6px 0 10px;"/>'+dl+
+    '<div id="qa-mets">'+qaMetsHTML(reg)+'</div>'+
     qaAxesHTML()+dateRow+save('Guardar');
+}
+function qaMetsHTML(reg){
+  var mets = mkMetricsFor(reg, QA.label).filter(function(m){return (m.name||'').trim();});
+  return mets.map(function(m){ return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><span style="font-size:13px;font-weight:600;color:var(--ink);flex:1;min-width:0;">'+esc(m.name)+'</span>'+mkInput(m, 'qa-m-'+m.id, QA.values[m.id]!=null?QA.values[m.id]:'', 'oninput="QA.values[\''+m.id+'\']=this.value"', '0')+'<span style="font-size:12px;color:var(--muted);width:44px;">'+esc(m.unit||'')+'</span></div>'; }).join('');
+}
+function qaMkPick(n){ QA.label = n; var i = document.getElementById('qa-label'); if(i) i.value = n; qaMkSync(); }
+function qaMkSync(){
+  var reg = regById(QA.regId), box = document.getElementById('qa-mets'); if(!reg||!box||!(reg.items||[]).length) return;
+  box.innerHTML = qaMetsHTML(reg); var c = document.getElementById('qa-mk-chips'); if(c) c.innerHTML = mkChips(reg, QA.label, 'qaMkPick');
 }
 function qaRefresh(){ var sh=document.getElementById('qa-sheet'); if(sh){ var d=document.getElementById('qa-date'); if(d) QA.date=d.value||QA.date; sh.innerHTML=qaBodyHTML(); } }
 function qaSelectReg(id){ var _fr = regById(id); if(_fr && _fr.kind==='finance'){ S._qaReg=id; closeQuickAdd(); openRegEntry(id,{}); return; } var d=document.getElementById('qa-date'); if(d) QA.date=d.value||QA.date; QA.regId=id; QA.catId=null; QA._catNew=false; QA.label=''; QA.amount=''; QA.values={}; QA.axes=[]; S._qaReg=id; qaRefresh(); setTimeout(function(){ var a=document.getElementById('qa-amount')||document.getElementById('qa-label'); if(a&&a.focus) a.focus(); },60); }
@@ -29338,7 +29919,7 @@ function qaSave(){
     var _cn = (regCatById(reg,QA.catId)||{}).name||''; msg = (QA.status==='expected'?'Esperado: ':'Anotado: ')+((label||_cn)?(label||_cn)+' ':'')+(QA.dir==='in'?'+':'−')+fmtMoney(amt,reg.currency).replace('−','');
   } else {
     var vals = {}, any = false;
-    (reg.metrics||[]).forEach(function(m){ var v = parseNumInput(QA.values[m.id]||''); if(!isNaN(v)){ vals[m.id]=v; any=true; } });
+    mkMetricsFor(reg, label).forEach(function(m){ var v = parseNumInput(QA.values[m.id]||''); if(!isNaN(v)){ vals[m.id]=v; any=true; } });
     if(!any){ toast('Escribe al menos un valor'); return; }
     entry.values = vals; entry.note = ''; msg = 'Anotado en '+reg.name;
     if(QA.axes && QA.axes.length) entry.axes = QA.axes.slice();
@@ -39574,7 +40155,7 @@ proCapturePendingFromURL();
 // Aquí se compara APP_VERSION con version.json (siempre pedido sin caché).
 // Los datos viven en localStorage/Firebase, que NO se tocan al recargar.
 // IMPORTANTE: al publicar una versión nueva, cambiar el número aquí Y en version.json.
-var APP_VERSION = '2026.11.26.300';
+var APP_VERSION = '2026.11.26.304';
 function checkForUpdate(){
   fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
     .then(function(r){ return r.json(); })
