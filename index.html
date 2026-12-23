@@ -655,6 +655,17 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 @media (prefers-reduced-motion:reduce){#lpg::before,#lpg::after{animation:none}}
 .mk-ib{width:40px;height:44px;display:flex;align-items:center;justify-content:center;background:none;border:none;color:var(--muted);cursor:pointer;flex-shrink:0;line-height:1;padding:0;}
 .mk-lb{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 6px;}
+.mk .mk-line{display:flex;align-items:center;gap:10px;min-height:52px;padding:4px 14px;margin:0;border:0;border-top:1px solid var(--line-soft);border-radius:0;box-sizing:border-box;width:100%;}
+.mk .mk-card>.mk-line:first-child{border-top:0;}
+.mk button.mk-line{background:none;text-align:left;cursor:pointer;font-family:Inter,sans-serif;color:var(--ink);}
+.mk-rk{flex:1;min-width:0;font-size:14px;font-weight:700;color:var(--ink);}
+.mk-rk small{display:block;font-size:12px;font-weight:400;color:var(--muted);margin-top:2px;}
+.mk-rv{font-size:13px;color:var(--muted);white-space:nowrap;}
+.mk-tagp{font-size:11px;font-weight:800;color:var(--accent-text);border:1px solid var(--accent);border-radius:4px;padding:3px 7px;}
+.mk-exp{padding:4px 14px 12px;}
+.mk .mk-opt{display:flex;justify-content:space-between;width:100%;min-height:42px;align-items:center;padding:0 10px;margin:0;border:0;border-radius:6px;background:none;font-family:Inter,sans-serif;font-size:14px;color:var(--ink);cursor:pointer;}
+.mk .mk-opt.on{background:var(--accent-bg);font-weight:700;}
+.mk .mk-line .mk-act{border:0;background:none;padding:10px 0;margin:0;}
 .mk-card{border:1px solid var(--line);border-radius:8px;overflow:hidden;}
 .mk-it{display:flex;align-items:center;min-height:52px;padding:0 6px 0 14px;border-top:1px solid var(--line-soft);}
 .mk-it:first-child{border-top:0;}
@@ -2777,7 +2788,8 @@ function loadState(){
     var tb=localStorage.getItem('og6-blocks');if(tb)S.taskBlocks=JSON.parse(tb);
     try{ var zo=localStorage.getItem('og6-zaroff'); if(zo!==null) S.zarOff = zo==='1'; }catch(e){}
     try{ var hn=JSON.parse(localStorage.getItem('og6-hcnames')||'null'); if(hn) S.hcNames=hn; }catch(e){}
-    try{ var hr=JSON.parse(localStorage.getItem('og6-hcrules')||'null'); if(hr) S.hcRules=hr; }catch(e){}
+    try{ var hr=JSON.parse(localStorage.getItem('og6-hcrules')||'null'); if(hr){ var hr2={}; Object.keys(hr).forEach(function(k){ hr2[k.indexOf('w:')===0 ? k.split('|')[0] : k] = hr[k]; }); S.hcRules=hr2; } }catch(e){}
+    try{ var hg=JSON.parse(localStorage.getItem('og6-hcregs')||'null'); if(hg) S.hcRegs=hg; }catch(e){}
     var rn=localStorage.getItem('og6-resetnotif');if(rn)S.resetNotifShown=rn;
     var lr=localStorage.getItem('og6-lastauto');if(lr)S.lastAutoReset=lr;
     try{var ar=localStorage.getItem('og6-autoreset');if(ar)S.autoReset=Object.assign({},S.autoReset,JSON.parse(ar));}catch(e){}
@@ -3182,6 +3194,7 @@ function _saveStateNow(){
     _lsSet('og6-zaroff',S.zarOff?'1':'0');
     if(S.hcNames)_lsSet('og6-hcnames',JSON.stringify(S.hcNames));
     if(S.hcRules)_lsSet('og6-hcrules',JSON.stringify(S.hcRules));
+    if(S.hcRegs)_lsSet('og6-hcregs',JSON.stringify(S.hcRegs));
     if(S.resetNotifShown)_lsSet('og6-resetnotif',S.resetNotifShown);
     if(S.lastAutoReset)_lsSet('og6-lastauto',S.lastAutoReset);
     _lsSet('og6-autoreset',JSON.stringify(S.autoReset||{}));
@@ -8181,8 +8194,8 @@ function mkItemsHTML(){
     '<div class="mk-lb">Nombre</div><input id="re-name" class="finp" type="text" maxlength="40" placeholder="'+esc(a?a.ph:'Nombre del registro')+'" value="'+esc(r.name||'')+'" oninput="RE.reg.name=this.value;" style="margin-bottom:16px;"/>'+
     '<div class="mk-lb">Lo que voy a medir</div>'+mkListHTML()+
     '<button type="button" class="mk-add" onclick="mkSearchOpen()">+ Agregar</button>'+
-    '<button type="button" class="mk-more" onclick="RE.adv=!RE.adv;reRerender()" aria-expanded="'+(!!RE.adv)+'"><span>Más ajustes</span><span aria-hidden="true">'+(RE.adv?'▾':'›')+'</span></button>';
-  if(RE.adv){
+    (RE.isNew ? '<div style="font-size:12px;color:var(--muted);line-height:1.5;margin-top:14px;">Metas, color y otras opciones se pueden cambiar después, en los ajustes del registro.</div>' : '<button type="button" class="mk-more" onclick="RE.adv=!RE.adv;reRerender()" aria-expanded="'+(!!RE.adv)+'"><span>Más ajustes</span><span aria-hidden="true">'+(RE.adv?'▾':'›')+'</span></button>');
+  if(RE.adv && !RE.isNew){
     var own = (r.metrics||[]).filter(function(m){return !m.k;});
     html += '<div style="padding-top:14px;">'+mSecLabel('Medidas para todos (opcional)')+'<div style="font-size:12px;color:var(--muted);line-height:1.5;margin:-4px 0 8px;">Números que se anotan en cualquier elemento, además de los propios.</div>'+
       own.map(reMetricRow).join('')+'<button type="button" class="mk-dash" onclick="reAddMetric()">+ Agregar medida</button>'+reAdvHTML(r,false)+'</div>';
@@ -8223,20 +8236,29 @@ function mkKindsOf(reg, it){
 }
 function mkItemOpen(id){
   var it = (RE.reg.items||[]).find(function(x){return x.id===id;}); if(!it) return;
-  MKI = {id:id, name:it.name, m:mkKindsOf(RE.reg, it), isNew:false, best:it.best, goal:it.goal?String(it.goal).replace('.',','):'', gmode:it.gmode, cur:it.cur||0}; mkOverlay('mk-item', mkItemBody());
+  MKI = {id:id, name:it.name, orig:it.was||it.name, m:mkKindsOf(RE.reg, it), isNew:false, best:it.best, goal:it.goal?String(it.goal).replace('.',','):'', gmode:it.gmode, cur:it.cur||0}; mkOverlay('mk-item', mkItemBody());
 }
 function mkCreateOpen(name){ MKI = {id:null, name:name||'', m:['reps'], isNew:true, goal:'', cur:0}; mkOverlay('mk-item', mkItemBody()); }
+function mkKindLabel(k){
+  if(k.indexOf('id:')===0){ var m = RE.reg.metrics.find(function(x){return x.id===k.slice(3);}); return m ? m.name+(m.unit?' ('+m.unit+')':'') : 'Medida'; }
+  return k==='niv' ? 'Nivel (A1–C2)' : MK_KIND[k][0]+' ('+MK_KIND[k][1]+')';
+}
 function mkItemBody(){
-  var keys = Object.keys(MK_KIND).concat(MKI.m.filter(function(k){return k.indexOf('id:')===0;}));
-  return mkSubHead('mk-item', MKI.isNew?'Crear uno propio':esc(MKI.name), MKI.isNew?'':'Ajustes')+
+  var free = Object.keys(MK_KIND).filter(function(k){ return MKI.m.indexOf(k)<0; });
+  var rows = MKI.m.map(function(k,i){
+    return '<div class="mk-line"><span class="mk-rk">'+esc(mkKindLabel(k))+'</span>'+
+      (MKI.m.length<2 ? '' : (i===0 ? '<span class="mk-tagp">Principal</span>' : '<button type="button" class="mk-act" onclick="mkKindMain(\''+k+'\')">Hacer principal</button>'))+
+      '<button type="button" class="mk-ib" onclick="mkKindToggle(\''+k+'\')" aria-label="Quitar '+esc(mkKindLabel(k))+'" style="margin-right:-10px;">×</button></div>'; }).join('');
+  var adding = MKI.adding || !MKI.m.length;
+  return mkSubHead('mk-item', MKI.isNew?'Crear uno propio':esc(MKI.name), MKI.isNew?'':'Ajustes del ejercicio')+
     '<div class="mk-lb">Nombre</div><input id="mk-iname" class="finp" maxlength="40" value="'+esc(MKI.name)+'" oninput="MKI.name=this.value" style="margin-bottom:16px;"/>'+
-    '<div class="mk-lb">Qué anoto</div><div style="margin-bottom:6px;">'+keys.map(function(k){ var on = MKI.m.indexOf(k)>=0, lbl;
-      if(k.indexOf('id:')===0){ var m = RE.reg.metrics.find(function(x){return x.id===k.slice(3);}); lbl = m?m.name+(m.unit?' ('+m.unit+')':''):'Medida'; } else lbl = MK_KIND[k][0]+' ('+MK_KIND[k][1]+')';
-      if(k==='niv') lbl = 'Nivel (A1–C2)';
-      return '<button type="button" class="mk-chip'+(on?' on':'')+'" aria-pressed="'+on+'" onclick="mkKindToggle(\''+k+'\')" style="margin:0 6px 8px 0;">'+esc(lbl)+'</button>'; }).join('')+'</div>'+
+    '<div class="mk-lb">Qué anoto</div>'+(rows?'<div class="mk-card">'+rows+'</div>':'')+
+    (adding ? '<div style="padding-top:10px;">'+free.map(function(k){ return '<button type="button" class="mk-chip" onclick="mkKindToggle(\''+k+'\')" style="margin:0 6px 8px 0;">'+esc(mkKindLabel(k))+'</button>'; }).join('')+'</div>'
+      : (free.length ? '<button type="button" class="mk-act" style="border:0;background:none;padding:12px 0;" onclick="MKI.adding=true;mkItemRedraw()">+ Otra medida</button>' : ''))+
     mkItemGoalHTML()+'<div style="height:20px;"></div>'+
     '<div style="position:sticky;bottom:0;background:var(--paper);display:flex;gap:8px;padding:12px 0 calc(14px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line-soft);"><button type="button" class="mk-sec" onclick="removeOverlay(\'mk-item\')">Cancelar</button><button type="button" class="mk-main" onclick="mkItemSave()">'+(MKI.isNew?'Guardar y agregar':'Guardar')+'</button></div>';
 }
+function mkKindMain(k){ MKI.m = [k].concat(MKI.m.filter(function(x){return x!==k;})); MKI.goal=''; MKI.best=undefined; MKI.gmode=undefined; MKI.cur=0; mkItemRedraw(); }
 // La primera medida elegida es la que manda en el récord y la meta.
 function mkKindInfo(k){
   if(!k) return null;
@@ -8245,28 +8267,49 @@ function mkKindInfo(k){
 }
 function mkItemGoalHTML(){
   var p = mkKindInfo(MKI.m[0]); if(!p) return '';
-  var seg = function(list, cur, fn, small){ return '<div style="display:flex;gap:6px;">'+list.map(function(o){ return '<button type="button" class="mk-chip'+(cur===o[0]?' on':'')+'" aria-pressed="'+(cur===o[0])+'" style="flex:1;'+(small?'padding:9px 0;':'')+'" onclick="'+fn+'(\''+o[0]+'\')">'+o[1]+'</button>'; }).join('')+'</div>'; };
-  var h = '';
-  if(MKI.m.length>1) h += '<div style="font-size:12px;color:var(--muted);margin:-2px 0 4px;">El récord y la meta se miden en «'+esc(p.name)+'» (la primera elegida).</div>';
+  var row = function(key, title, sub, val){ var on = MKI.open===key; return '<button type="button" class="mk-line" aria-expanded="'+on+'" onclick="MKI.open=MKI.open===\''+key+'\'?null:\''+key+'\';mkItemRedraw()"><span class="mk-rk">'+title+(sub?'<small>'+sub+'</small>':'')+'</span><span class="mk-rv"><span id="mk-v-'+key+'">'+val+'</span> '+(on?'▾':'›')+'</span></button>'; };
+  var h = '<div id="mk-prog">'+mkItemCard()+'</div><div class="mk-card" style="margin-top:14px;">';
   if(p.scale==='cefr'){
-    var lv = MK_CEFR.map(function(l,i){return [String(i+1), l];});
-    h += '<div class="mk-lb" style="margin-top:12px;">Nivel actual</div>'+seg(lv, String(MKI.cur||''), 'mkSetCur', true)+
-      '<div class="mk-lb" style="margin-top:14px;">Meta</div>'+seg(lv, String(MKI.goal||''), 'mkSetGoalLv', true);
-  } else {
-    var best = MKI.best || p.better;
-    h += '<div class="mk-lb" style="margin-top:12px;">Mi récord es</div>'+seg([['high','El más alto'],['low','El más bajo'],['none','Ninguno']], best, 'mkSetBest')+
-      '<div class="mk-lb" style="margin-top:14px;">Meta (opcional)</div><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><input id="mk-goal" class="finp" type="text" inputmode="decimal" placeholder="Número" value="'+esc(MKI.goal||'')+'" oninput="MKI.goal=this.value" style="margin:0;flex:1;"/><span style="font-size:12px;color:var(--muted);">'+esc(p.unit||'')+'</span></div>'+
-      (best==='low' ? '' : seg([['best','En una sola vez'],['sum','Sumando todo']], MKI.gmode || (mkKindSum(p)?'sum':'best'), 'mkSetGmode'));
+    var sel = function(label, val, fn){ return '<label class="mk-line"><span class="mk-rk">'+label+'<small>Opcional</small></span><select onchange="'+fn+'(this.value)" class="finp" style="width:96px;margin:0;"><option value="">—</option>'+MK_CEFR.map(function(l,i){ return '<option value="'+(i+1)+'"'+(String(val)===String(i+1)?' selected':'')+'>'+l+'</option>'; }).join('')+'</select></label>'; };
+    return h + sel('Nivel actual', MKI.cur, 'mkSetCur') + sel('Meta', MKI.goal, 'mkSetGoalLv') + '</div>';
   }
-  return h;
+  var best = MKI.best || p.better, names = {high:'El más alto', low:'El más bajo', none:'No llevar'};
+  h += row('meta', 'Meta', 'Opcional', mkGoalTxt(p));
+  if(MKI.open==='meta') h += '<div class="mk-exp"><div style="display:flex;align-items:center;gap:8px;"><input id="mk-goal" class="finp" type="text" inputmode="decimal" placeholder="Número" aria-label="Meta" value="'+esc(MKI.goal||'')+'" oninput="mkGoalType(this.value)" style="margin:0;flex:1;"/><span style="font-size:12px;color:var(--muted);">'+esc(p.unit||'')+'</span></div></div>';
+  h += row('rec', 'Récord', 'Se mide en '+esc(p.name.toLowerCase()), names[best]);
+  if(MKI.open==='rec') h += '<div class="mk-exp" role="radiogroup">'+['high','low','none'].map(function(v){ return '<button type="button" role="radio" aria-checked="'+(best===v)+'" class="mk-opt'+(best===v?' on':'')+'" onclick="MKI.open=null;mkSetBest(\''+v+'\')">'+names[v]+'<span>'+(best===v?'✓':'')+'</span></button>'; }).join('')+'</div>';
+  return h+'</div>';
+}
+function mkGoalTxt(p){ var g = parseNumInput(String(MKI.goal||'')); return g>0 ? fmtNum(g)+(p.unit?' '+esc(p.unit):'') : 'Agregar'; }
+function mkGoalType(v){ MKI.goal = v; var p = mkKindInfo(MKI.m[0]), a = document.getElementById('mk-v-meta'), b = document.getElementById('mk-prog'); if(a) a.innerHTML = mkGoalTxt(p); if(b) b.innerHTML = mkItemCard(); }
+// Avance hacia la meta del ejercicio abierto (se ve solo si tiene meta).
+function mkItemCard(){
+  var k = MKI.m[0], p = mkKindInfo(k); if(!p) return '';
+  var goal = parseNumInput(String(MKI.goal||'')); if(!(goal>0)) return '';
+  var m = (RE.reg.metrics||[]).find(function(x){ return k.indexOf('id:')===0 ? x.id===k.slice(3) : (mkNorm(x.name)===mkNorm(p.name) && mkNorm(x.unit)===mkNorm(p.unit)); });
+  var saved = RE.isNew ? null : regById(RE.reg.id), vs = [];
+  if(saved && m && !MKI.isNew) vs = regEntries(saved).filter(function(e){ return mkNorm(e.label)===mkNorm(MKI.orig) && e.values && e.values[m.id]!=null; })
+    .sort(function(a,b){ return (a.date||'').localeCompare(b.date||'') || (a.ts||0)-(b.ts||0); }).map(function(e){ return +e.values[m.id]; });
+  var cefr = p.scale==='cefr', low = (MKI.best||p.better)==='low', sum = !low && !cefr && (MKI.gmode ? MKI.gmode==='sum' : mkKindSum(p));
+  if(cefr && MKI.cur) vs.push(MKI.cur);
+  var cur = !vs.length ? null : sum ? vs.reduce(function(a,b){return a+b;},0) : (low ? Math.min.apply(null,vs) : Math.max.apply(null,vs));
+  var done = cur!=null && (low ? cur<=goal : cur>=goal);
+  var pct = cur==null ? 0 : done ? 1 : low ? (vs[0]>goal ? (vs[0]-cur)/(vs[0]-goal) : 0) : cur/goal;
+  pct = Math.max(0, Math.min(1, pct||0));
+  var u = cefr||!p.unit ? '' : ' '+esc(p.unit), val = function(v){ return cefr ? mkVal(p,v) : fmtNum(Math.round(v*100)/100); };
+  var what = cefr ? 'tu nivel' : (sum ? 'en total' : 'tu récord');
+  var foot = cur==null ? 'Aún no hay anotaciones.' : done ? 'Meta cumplida.' : cefr ? '' : 'Faltan '+val(Math.abs(goal-cur))+u+'.';
+  return '<div class="mk-card" style="margin-top:14px;padding:14px;"><div class="mk-lb">Vas así</div><div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;"><span><b style="font-size:28px;font-variant-numeric:tabular-nums;">'+(cur==null?'—':val(cur))+'</b> <span style="font-size:12.5px;color:var(--muted);">'+u+(cur==null?'':', '+what)+'</span></span><span style="font-size:12.5px;color:var(--muted);">Meta '+val(goal)+u+'</span></div>'+
+    '<div role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+Math.round(pct*100)+'" style="height:8px;border-radius:4px;background:var(--line);margin-top:8px;"><div style="height:8px;border-radius:4px;background:var(--accent);width:'+Math.round(pct*100)+'%;"></div></div>'+
+    (foot?'<div style="font-size:12px;color:var(--muted);margin-top:7px;">'+foot+'</div>':'')+'</div>';
 }
 function mkItemRedraw(){ var sh = document.getElementById('mk-item-sh'); if(sh){ var st = sh.scrollTop; sh.innerHTML = mkItemBody(); sh.scrollTop = st; } }
 function mkSetBest(v){ MKI.best = v; mkItemRedraw(); }
 function mkSetGmode(v){ MKI.gmode = v; mkItemRedraw(); }
-function mkSetCur(v){ MKI.cur = String(MKI.cur)===v ? 0 : +v; mkItemRedraw(); }
-function mkSetGoalLv(v){ MKI.goal = String(MKI.goal)===v ? '' : v; mkItemRedraw(); }
+function mkSetCur(v){ MKI.cur = +v||0; mkItemRedraw(); }
+function mkSetGoalLv(v){ MKI.goal = v||''; mkItemRedraw(); }
 function mkKindToggle(k){ var i = MKI.m.indexOf(k), first = MKI.m[0]; if(i>=0) MKI.m.splice(i,1); else MKI.m.push(k);
-  if(MKI.m[0]!==first){ MKI.goal = ''; MKI.best = undefined; MKI.gmode = undefined; MKI.cur = 0; } var sh = document.getElementById('mk-item-sh'); if(sh) sh.innerHTML = mkItemBody(); }
+  if(MKI.m[0]!==first){ MKI.goal = ''; MKI.best = undefined; MKI.gmode = undefined; MKI.cur = 0; } MKI.adding = false; mkItemRedraw(); }
 function mkItemSave(){
   var r = RE.reg, name = String(MKI.name||'').trim().slice(0,40);
   if(!name){ toast('Escribe un nombre'); return; }
@@ -8396,18 +8439,19 @@ function regEditorBodyHTML(){
 }
 function reAdvHTML(r, isFin){
   var html = '';
-    if(!isFin && r.kind!=='habit' && (r.metrics||[]).length){
-      html += mSecLabel('Qué cuenta como récord','regbetter')+(r.metrics||[]).map(function(m){
+    var _rm = (r.metrics||[]).filter(function(m){ return !r.items || !m.k; });
+    if(!isFin && r.kind!=='habit' && _rm.length){
+      html += mSecLabel('Qué cuenta como récord','regbetter')+_rm.map(function(m){
         return '<div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><span style="flex:1;min-width:0;font-size:13px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(m.name||'(sin nombre)')+'</span><select onchange="reSetMetric(\''+m.id+'\',\'better\',this.value)" aria-label="Qué valor es mejor" style="flex-shrink:0;width:128px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink-soft);border-radius:8px;padding:7px 6px;font-size:12px;font-weight:600;font-family:Inter,sans-serif;">'+
           [['high','↑ Más alto es mejor'],['low','↓ Más bajo es mejor'],['none','— Sin récord']].map(function(o){return '<option value="'+o[0]+'"'+((m.better||'high')===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select></div>';
       }).join('')+'<div style="height:12px;"></div>';
     }
     html += '<label style="display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink);margin:2px 0 14px;cursor:pointer;"><input type="checkbox" '+(r.hidden?'checked':'')+' onchange="hidRegCheck(this)" style="width:18px;height:18px;accent-color:var(--accent);"/> Ocultar este registro</label>';
-    if(r.kind==='metrics') html += reFeedHTML(r);
+    if(r.kind==='metrics' && (!r.items || (r.feedAct||[]).length)) html += reFeedHTML(r);
     if(r.kind==='metrics') html += mSecLabel('En resúmenes para compartir')+'<input class="finp" id="re-shareunder" list="re-share-dl" placeholder="Mostrar bajo la actividad… (ej. Escalada)" maxlength="30" value="'+esc(r.shareUnder||'')+'" oninput="RE.reg.shareUnder=this.value.trim()" style="margin-bottom:6px;"/><datalist id="re-share-dl">'+(actLive().map(function(a){return a.name;}).concat(['Escalada','Pesas','Correr','Ciclismo']).filter(function(v,i,ar){return v && ar.indexOf(v)===i;}).map(function(v){return '<option value="'+esc(v)+'">';}).join(''))+'</datalist><div style="font-size:12px;color:var(--muted);line-height:1.5;margin-bottom:14px;">Las marcas de este mes o semana aparecen como detalle bajo esa actividad (ej. “9 bloques rojos”). Si lo dejas vacío, se muestra solo cuando el nombre del registro coincide con una actividad.</div>'+
-    mSecLabel('Dificultad extra')+'<div id="re-mods">'+reModsHTML()+'</div><div style="height:14px;"></div>';
+    (r.items ? '' : mSecLabel('Dificultad extra')+'<div id="re-mods">'+reModsHTML()+'</div><div style="height:14px;"></div>');
     if(pzOn(r)) html += rePzAdvHTML(r); else if(!isFin) html += mSecLabel('Metas')+'<div id="re-goals">'+reGoalsHTML()+'</div><div style="height:14px;"></div>';
-    html += mSecLabel('Color')+'<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;">'+
+    html += mSecLabel('Color')+'<div style="font-size:12px;color:var(--muted);line-height:1.5;margin:-4px 0 8px;">Sirve para reconocer este registro en las listas y los gráficos.</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px;">'+
       CATEGORY_COLORS.map(function(c){
         return '<button type="button" onclick="reSetColor(\''+c+'\')" style="width:28px;height:28px;border-radius:50%;border:'+(r.color===c?'3px solid var(--ink)':'2px solid transparent')+';background:'+c+';cursor:pointer;padding:0;"></button>';
       }).join('')+'</div>';
@@ -9138,7 +9182,7 @@ function openRegEntry(regId, opts){
         confirming: confirming,
         // Fecha propuesta: la del día al que pertenece lo que se registra (editable).
         date: existing ? (confirming ? (opts.date || todayStr()) : existing.date) : (due || opts.date || todayStr()),
-        presetLabel: opts.label || null, existing:existing, last:last};
+        presetLabel: opts.label || null, actId: opts.actId || null, existing:existing, last:last};
   removeOverlay('reg-entry');
   var overlay = document.createElement('div'); overlay.className='overlay'; overlay.id='reg-entry';
   overlay.style.zIndex = 620;
@@ -9179,7 +9223,7 @@ function enMetsHTML(reg, labelVal){
   var ex = EN.existing, last = EN.last, pf = EN.prefill, html = '';
   if((reg.items||[]).length){ var same = regEntries(reg).filter(function(e){return mkNorm(e.label)===mkNorm(labelVal);}).sort(function(a,b){return (b.date||'').localeCompare(a.date||'') || (b.ts||0)-(a.ts||0);}); last = same[0]||null; }
     mkMetricsFor(reg, labelVal, ex&&ex.values).forEach(function(m){
-      var cur2 = ex && ex.values && ex.values[m.id]!=null ? fmtNum(ex.values[m.id]).replace(/\./g,'') : ((!ex && pf && pf.values && pf.values[m.id]!=null) ? fmtNum(pf.values[m.id]).replace(/\./g,'') : '');
+      var cur2 = ex && ex.values && ex.values[m.id]!=null ? fmtNum(ex.values[m.id]).replace(/\./g,'') : ((!ex && pf && pf.values && pf.values[m.id]!=null && (!(reg.items||[]).length || mkNorm(labelVal)===EN.pfKey)) ? fmtNum(pf.values[m.id]).replace(/\./g,'') : '');
       var ph = last && last.values && last.values[m.id]!=null ? ('Último: '+fmtNum(last.values[m.id])) : '0';
       if(m.scale==='cefr' && ex && ex.values) cur2 = ex.values[m.id]!=null ? ex.values[m.id] : '';
       if(m.scale==='cefr' && !ex) cur2 = last && last.values && last.values[m.id]!=null ? last.values[m.id] : '';
@@ -9191,7 +9235,48 @@ function enMetsHTML(reg, labelVal){
     });
   return html;
 }
-function enMkPick(n){ var i = document.getElementById('en-label'); if(!i) return; i.value = n; sugUpdate('en-label'); enMkSync(); }
+function enDraftsOn(){ var reg = regById(EN.regId); return !!(reg && (reg.items||[]).length && !EN.existing && !EN.confirming); }
+function enMkPick(n){
+  var i = document.getElementById('en-label'); if(!i) return;
+  if(!enDraftsOn()){ i.value = n; sugUpdate('en-label'); enMkSync(); return; }
+  var reg = regById(EN.regId), cur = i.value.trim(), ck = mkNorm(cur), nk = mkNorm(n), box = document.getElementById('en-mets'), note = document.getElementById('en-note');
+  if(ck===nk) return;
+  EN.drafts = EN.drafts||{};
+  if(ck && EN.dirty){
+    var vals = {}; mkMetricsFor(reg, cur).forEach(function(m){ var x = document.getElementById('en-m-'+m.id); if(x && x.value!=='') vals[m.id] = x.value; });
+    var nt = note ? note.value : '';
+    if(Object.keys(vals).length) EN.drafts[ck] = {name:cur, values:vals, note:nt}; else delete EN.drafts[ck];
+  }
+  i.value = n; sugUpdate('en-label');
+  var d = EN.drafts[nk]; box.innerHTML = enMetsHTML(reg, n);
+  if(d) Object.keys(d.values).forEach(function(id){ var x = document.getElementById('en-m-'+id); if(x) x.value = d.values[id]; });
+  if(note) note.value = d ? d.note : '';
+  EN.dirty = !!d;
+  var c = document.getElementById('en-mk-chips'); if(c) c.innerHTML = mkChips(reg, n, 'enMkPick');
+  enDraftsPaint();
+}
+// Otros ejercicios con valores pendientes de guardar.
+function mkDraftList(drafts, curKey){
+  return Object.keys(drafts||{}).filter(function(k){return k!==curKey;}).map(function(k){
+    var d = drafts[k], vals = {};
+    Object.keys(d.values).forEach(function(id){ var v = parseNumInput(String(d.values[id])); if(!isNaN(v)) vals[id] = v; });
+    return {label:d.name, values:vals, note:(d.note||'').trim()};
+  }).filter(function(x){ return Object.keys(x.values).length; });
+}
+function mkDraftsHTML(reg, list){
+  if(!list.length) return '';
+  return '<div style="border:1px solid var(--line-soft);border-radius:8px;padding:8px 12px;margin-bottom:14px;"><div class="mk-lb" style="margin-bottom:4px;">También se guardará</div>'+list.map(function(x){
+    return '<div style="display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:3px 0;"><b>'+esc(x.label)+'</b><span style="color:var(--muted);text-align:right;">'+(reg.metrics||[]).filter(function(m){return x.values[m.id]!=null;}).map(function(m){return mkVal(m,x.values[m.id])+' '+esc(m.unit||'');}).join(' · ')+'</span></div>'; }).join('')+'</div>';
+}
+function enDraftsPaint(){
+  if(!enDraftsOn()) return;
+  var i = document.getElementById('en-label'), box = document.getElementById('en-drafts'), btn = document.getElementById('en-save'); if(!i) return;
+  var reg = regById(EN.regId), list = mkDraftList(EN.drafts, mkNorm(i.value.trim()));
+  if(box) box.innerHTML = mkDraftsHTML(reg, list);
+  var curHas = EN.dirty && mkMetricsFor(reg, i.value).some(function(m){ var x = document.getElementById('en-m-'+m.id); return x && x.value!==''; });
+  var n = list.length + (curHas?1:0);
+  if(btn) btn.textContent = n>1 ? 'Guardar '+n+' ejercicios' : 'Guardar';
+}
 function enMkSync(){
   var reg = regById(EN.regId), box = document.getElementById('en-mets'), i = document.getElementById('en-label'); if(!reg||!box||!i||!(reg.items||[]).length) return;
   var keep = {}; box.querySelectorAll('input,select').forEach(function(x){ if(x.value) keep[x.id] = x.value; });
@@ -9237,11 +9322,13 @@ function regEntryBodyHTML0(){
       '<div id="en-bottom">'+(EN.review ? enReviewBarHTML() : enKeypadHTML())+'</div>';
   } else {
     if((reg.items||[]).length && !labelVal && !ex) labelVal = reg.items[0].name;
+    if(EN.pfKey===undefined) EN.pfKey = mkNorm(labelVal);
+    EN.dirty = false;
     html += mSecLabel(reg.labelHint||'Concepto (opcional)')+'<div id="en-mk-chips">'+mkChips(reg, labelVal, 'enMkPick')+'</div>'+
       '<input id="en-label" class="finp" type="text" autocomplete="off" oninput="sugUpdate(\'en-label\');enMkSync()" onfocus="sugUpdate(\'en-label\')" placeholder="'+esc(reg.labelHint||'')+'" value="'+esc(labelVal)+'" style="margin-bottom:14px;"/>'+sugHTML('en-label', Object.keys(labels));
-    html += '<div id="en-mets">'+enMetsHTML(reg, labelVal)+'</div>';
-    html += mSecLabel('Nota (opcional)')+
-      '<input id="en-note" class="finp" type="text" value="'+esc(ex?(ex.note||''):'')+'" style="margin-bottom:14px;"/>';
+    html += '<div id="en-mets" oninput="EN.dirty=true;enDraftsPaint()">'+enMetsHTML(reg, labelVal)+'</div>';
+    html += mSecLabel('Notas (opcional)')+
+      '<textarea id="en-note" class="finp" rows="2" maxlength="300" placeholder="Cómo te fue, qué ajustar…" oninput="EN.dirty=true" style="margin-bottom:14px;resize:vertical;font-family:Inter,sans-serif;line-height:1.4;">'+esc(ex?(ex.note||''):'')+'</textarea><div id="en-drafts"></div>';
   }
   if(isFin){ return html + enFinTailHTML(ex); }
   html += enModsHTML()+enAxesHTML()+
@@ -9250,7 +9337,7 @@ function regEntryBodyHTML0(){
     '<div style="display:flex;gap:8px;">'+
       (ex?'<button onclick="confirmDeleteRegEntry()" style="background:none;border:1.5px solid var(--bad);border-radius:10px;padding:12px 16px;font-size:13px;font-weight:700;color:var(--bad);cursor:pointer;font-family:Inter,sans-serif;">Eliminar</button>':
          ((EN.fromTask||!ex)?(isFin?'<button onclick="enPostponeMenu()" style="background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:12px 16px;font-size:13px;font-weight:700;color:var(--ink);cursor:pointer;font-family:Inter,sans-serif;">Postergar</button>':'<button onclick="removeOverlay(\'reg-entry\')" style="background:var(--bg);border:1.5px solid var(--line);border-radius:8px;padding:12px 18px;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;font-family:Inter,sans-serif;">Omitir</button>'):''))+
-      '<button onclick="saveRegEntry()" style="flex:1;background:var(--accent);border:none;border-radius:8px;padding:12px;font-size:14px;font-weight:700;color:#fff;cursor:pointer;font-family:Inter,sans-serif;">'+(EN.confirming?'Confirmar':'Guardar')+'</button>'+
+      '<button id="en-save" onclick="saveRegEntry()" style="flex:1;background:var(--accent);border:none;border-radius:8px;padding:12px;font-size:14px;font-weight:700;color:#fff;cursor:pointer;font-family:Inter,sans-serif;">'+(EN.confirming?'Confirmar':'Guardar')+'</button>'+
     '</div>';
   return html;
 }
@@ -9460,20 +9547,29 @@ function saveRegEntry(){
   } else {
     var vals = {}, any = false;
     (reg.metrics||[]).forEach(function(m){ var v=parseNumInput(g('en-m-'+m.id)); if(!isNaN(v)){ vals[m.id]=v; any=true; } });
+    var extra = enDraftsOn() ? mkDraftList(EN.drafts, mkNorm(entry.label)) : [], note = g('en-note').trim();
+    var prefilled = !!(EN.prefill && EN.prefill.values && mkNorm(entry.label)===EN.pfKey);
+    if(extra.length && (!any || (!EN.dirty && !prefilled))){ var first = extra.shift(); entry.label = first.label; vals = first.values; note = first.note; any = true; }
     if(!any && !(EN.existing && EN.existing.auto)){ toast('Escribe al menos un valor'); return; }
-    entry.values = vals; entry.note = g('en-note').trim();
+    entry.values = vals; entry.note = note;
     if(EN.axes && EN.axes.length) entry.axes = EN.axes.slice();
     var _md = enModsClean(reg); if(_md) entry.mods = _md;
   }
+  if(EN.actId) entry.actId = EN.actId; else if(EN.existing && EN.existing.actId) entry.actId = EN.existing.actId;
+  var more = (reg.kind==='metrics' && typeof extra!=='undefined' && extra ? extra : []).map(function(x, i){ var e = Object.assign({}, entry, {id:uid(), label:x.label, values:x.values, note:x.note, ts:(entry.ts||Date.now())+i+1}); delete e.mods; delete e.itemId; return e; });
   var wasRecord = reg.kind==='metrics' ? regRecordsBroken(reg, entry) : [];
-  reg.entries = (reg.entries||[]).filter(function(e){return e.id!==entry.id;}).concat([entry]);
+  more.forEach(function(e){ wasRecord = wasRecord.concat(regRecordsBroken(reg, e)); });
+  reg.entries = (reg.entries||[]).filter(function(e){return e.id!==entry.id;}).concat([entry]).concat(more);
+  if(more.length){ toastMsg = (more.length+1)+' ejercicios anotados'; more.forEach(function(e){ try{ skEnsureForEntry(reg, e); }catch(_){} syncRegXP(reg, e); }); }
   reg.updatedAt = new Date().toISOString();
   try{ skEnsureForEntry(reg, entry); }catch(e){}
   syncRegXP(reg, entry);
   syncRegGoalsToPlan(reg);
-  saveState();
+  var act = EN.actId ? (S.activities||[]).find(function(x){ return x.id===EN.actId; }) : null;
+  if(act && act.review==='pending') revFinish(act, true); else saveState();
   removeOverlay('reg-entry');
   refreshRegViews();
+  if(act){ render(); if(revPending().length) setTimeout(openRevSheet, 250); }
   if(wasRecord.length){ setTimeout(function(){ playSound('achievement'); showRewardToast('¡Nuevo récord!', wasRecord.join(' · ')); }, 350); }
   else toast(toastMsg);
 }
@@ -10583,10 +10679,11 @@ function regEntryRowHTML(reg, e, h){
     main = e.label || e.taskName || 'Registro';
     right = '<span style="color:var(--ink-soft);font-weight:600;">'+((reg.metrics||[]).filter(function(m){return e.values&&e.values[m.id]!=null;}).map(function(m){return mkVal(m,e.values[m.id])+' '+esc(m.unit||'');}).join(' · ')||(e.auto?('+'+(e.xp||0)+' XP'):''))+'</span>';
   }
+  var noteTag = (reg.kind==='metrics' && e.note) ? '<span style="display:block;font-size:12px;color:var(--muted);margin-top:2px;white-space:normal;line-height:1.4;">'+esc(e.note)+'</span>' : '';
   var on = !!h.picked[e.id];
   var chk = h.sel ? '<span style="width:20px;height:20px;border-radius:6px;border:2px solid '+(on?reg.color:'var(--muted-soft)')+';background:'+(on?reg.color:'transparent')+';color:#fff;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:13px;line-height:1;">'+(on?'✓':'')+'</span>' : '';
   return '<div onclick="'+(h.sel?'regHistPick(\''+reg.id+'\',\''+e.id+'\')':'openRegEntry(\''+reg.id+'\',{entryId:\''+e.id+'\'})')+'" style="display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line-soft);cursor:pointer;'+(on?'background:'+reg.color+'12;':'')+'">'+chk+
-    '<span style="flex:1;min-width:0;font-size:13px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(main)+(catTag?'<span style="display:block;font-size:11px;color:var(--muted);margin-top:1px;">'+catTag+'</span>':'')+'</span>'+
+    '<span style="flex:1;min-width:0;font-size:13px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc(main)+(catTag?'<span style="display:block;font-size:11px;color:var(--muted);margin-top:1px;">'+catTag+'</span>':'')+noteTag+'</span>'+
     '<span style="font-size:13px;flex-shrink:0;text-align:right;">'+right+'</span></div>';
 }
 function regHistListHTML(reg){
@@ -16341,7 +16438,7 @@ function hcAutoSync(force){
         try{
           var key = hcRuleKey(r.w), rule = hcRuleOf(key), id = r.w.platformId || ('hc'+r.s);
           if(rule==='never' || ign.indexOf(id)>=0){ if(ign.indexOf(id)<0) hcIgnoreAdd(id); return; }
-          actCreateHealth(r.w, r.type, rule!=='auto'); n++; if(rule!=='auto') pend++; apps[hcOrigin(r.w)] = 1;
+          var rv = rule!=='auto' || !!hcRegFor(key); actCreateHealth(r.w, r.type, rv); n++; if(rv) pend++; apps[hcOrigin(r.w)] = 1;
         }catch(e){ console.warn('hc auto', e && e.message); }
       });
       if(n){ try{ chalSync(); }catch(e){} saveState(); render(); }
@@ -16366,7 +16463,10 @@ function hcSetRule(k, v){ if(!S.hcRules) S.hcRules = {}; if(v==='ask') delete S.
 function hcIgnored(){ try{ return JSON.parse(hcLS('og6-hc-ign')||'[]'); }catch(e){ return []; } }
 function hcIgnoreAdd(id){ var l = hcIgnored(); if(l.indexOf(id)<0) l.push(id); hcLS('og6-hc-ign', JSON.stringify(l.slice(-300))); }
 function revPending(){ return actLive().filter(function(a){ return a.review==='pending'; }).sort(function(a,b){ return b.startedAt-a.startedAt; }); }
-function revRuleKeyOf(a){ return a.type!=='otro' ? a.type : 'w:'+(a.hcType||'')+'|'+skNorm(a.name0||a.name||''); }
+function revRuleKeyOf(a){ return a.type!=='otro' ? a.type : 'w:'+(a.hcType||''); }
+// Registro vinculado a un tipo de entreno (S.hcRegs). Se ignora si el registro ya no existe o está bloqueado.
+function hcRegFor(k){ var id = S.hcRegs && S.hcRegs[k]; var r = id ? regById(id) : null; return (r && !r.hidden && !regLocked(r)) ? r : null; }
+function revLinked(a){ return (a && a.hcType) ? hcRegFor(revRuleKeyOf(a)) : null; }
 function revBadge(){
   var b = document.getElementById('bnav-timer'); if(!b) return;
   var n = revPending().length; b.classList.toggle('has-rev', n>0);
@@ -16377,7 +16477,7 @@ function revCardHTML(){
   var a0 = l[0];
   return '<div onclick="openRevSheet()" style="display:flex;align-items:center;gap:12px;padding:13px 14px;margin-bottom:12px;border-radius:16px;background:var(--card);border:1.5px solid var(--accent);cursor:pointer;">'+
     '<span class="rev-dot"></span><span style="flex:1;min-width:0;"><span style="display:block;font-weight:800;font-size:14px;color:var(--ink);">'+(l.length===1?'1 entreno por revisar':l.length+' entrenos por revisar')+'</span>'+
-    '<span style="display:block;font-size:12px;color:var(--muted);margin-top:2px;">'+esc(a0.name)+' · '+revDur(a0.sec)+(l.length>1?' y '+(l.length-1)+' más':'')+'</span></span>'+
+    '<span style="display:block;font-size:12px;color:var(--muted);margin-top:2px;">'+esc(a0.name)+' · '+revDur(a0.sec)+(revLinked(a0)?' · vinculado a '+esc(revLinked(a0).name):'')+(l.length>1?' y '+(l.length-1)+' más':'')+'</span></span>'+
     '<span style="font-size:13px;font-weight:700;color:var(--accent-text);">Revisar</span></div>';
 }
 var REV = null;
@@ -16388,8 +16488,9 @@ function openRevSheet(){
   var ov = document.createElement('div'); ov.className='overlay'; ov.id='rev-sheet'; ov.style.zIndex = 700;
   ov.addEventListener('click', function(e){ if(e.target===ov) removeOverlay('rev-sheet'); });
   document.body.appendChild(ov); revDraw();
+  setTimeout(function(){ var sh = ov.querySelector('.sheet'); if(sh) sh.scrollTop = 0; }, 120);
 }
-function revInit(a){ REV.id = a.id; REV.name = a.name||''; REV.name0 = a.name||''; REV.scope = 'one'; REV.feel = a.feel||0; REV.taskId = ''; REV.trackId = ''; REV.regId = ''; REV.more = false; REV.kcal = a.kcal ? String(Math.round(a.kcal)) : ''; REV.km = a.km>0 ? String(a.km).replace('.',',') : ''; REV.kg = a.loadKg ? String(a.loadKg) : ''; REV.note = a.note||''; REV.zones = (a.zones||[]).slice(); REV.dims = (a.dims||[]).slice(); }
+function revInit(a){ REV.id = a.id; REV.name = a.name||''; REV.name0 = a.name||''; REV.scope = 'one'; REV.feel = a.feel||0; REV.taskId = ''; REV.trackId = ''; REV.regId = ''; REV.link = false; var lk = revLinked(a); if(lk){ REV.regId = lk.id; REV.link = true; } REV.more = false; REV.kcal = a.kcal ? String(Math.round(a.kcal)) : ''; REV.km = a.km>0 ? String(a.km).replace('.',',') : ''; REV.kg = a.loadKg ? String(a.loadKg) : ''; REV.note = a.note||''; REV.zones = (a.zones||[]).slice(); REV.dims = (a.dims||[]).slice(); }
 function revCur(){ return (S.activities||[]).find(function(x){ return x.id===REV.id; }); }
 // Guarda lo escrito en los campos antes de volver a dibujar la hoja (para no perderlo).
 function revSync(){
@@ -16409,15 +16510,18 @@ function revDraw(){
   var row = function(label, input){ return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;"><span style="flex:1;font-size:14px;font-weight:600;">'+label+'</span>'+input+'</div>'; };
   var num = function(id, val, unit, ph){ return '<input id="'+id+'" type="text" inputmode="decimal" placeholder="'+(ph||'0')+'" value="'+esc(val||'')+'" style="width:92px;text-align:center;padding:9px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);font-size:15px;font-weight:700;"><span style="font-size:13px;color:var(--muted);width:26px;">'+unit+'</span>'; };
   var changed = REV.name.trim() && REV.name.trim()!==REV.name0;
+  var lk = revLinked(a), sel = REV.regId ? regById(REV.regId) : null, fill = !!(sel && sel.kind!=='habit');
   var tasks = (S.tasks||[]).filter(function(t){ return !t.del && !isDone(t) && (t.period||'dia')==='dia' && !isSkipped(t); }).slice(0, 12);
   var tracks = (S.levelTracks||[]).filter(function(t){ return !t.del && skLeafIds(t).length; });
   var regs = regList().filter(function(r){ return !regLocked(r); });
   var ch = function(on, call, txt){ return '<span onclick="'+call+'" style="display:inline-block;padding:8px 13px;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;margin:0 6px 6px 0;border:1.5px solid '+(on?'var(--accent)':'var(--line)')+';background:'+(on?'var(--accent-bg)':'transparent')+';color:'+(on?'var(--accent-text)':'var(--ink-soft)')+';">'+txt+'</span>'; };
+  var old = ov.querySelector('.sheet'), top = old && ov.getAttribute('data-aid')===String(a.id) ? old.scrollTop : 0; ov.setAttribute('data-aid', a.id);
   ov.innerHTML = '<div class="sheet" style="max-height:92vh;overflow-y:auto;">'+
     '<div style="display:flex;justify-content:space-between;align-items:baseline;"><div style="font-size:11px;font-weight:800;letter-spacing:.12em;color:var(--accent-text);">POR REVISAR'+(l.length>1?' · '+(l.indexOf(a)+1)+' DE '+l.length:'')+'</div>'+
     '<div onclick="removeOverlay(\'rev-sheet\')" style="font-size:20px;color:var(--muted);cursor:pointer;padding:0 4px;">×</div></div>'+
     '<div class="serif" style="font-weight:700;font-size:26px;margin-top:4px;line-height:1.1;">'+esc(tn)+'</div>'+
     '<div style="font-size:13px;color:var(--muted);margin-top:4px;">'+hh(a.startedAt)+' – '+hh(a.startedAt+a.sec*1000)+' · '+['dom','lun','mar','mié','jue','vie','sáb'][d.getDay()]+' '+d.getDate()+' · desde Salud</div>'+
+    (lk ? '<div style="margin-top:10px;padding:10px 12px;border-radius:8px;border:1.5px solid var(--accent);font-size:13px;color:var(--ink);">Vinculado a <b>'+esc(lk.name)+'</b></div>' : '')+
     '<div style="display:flex;gap:8px;margin-top:14px;">'+stat('DURACIÓN', revDur(a.sec))+(hasD?stat('DISTANCIA', (Math.round(a.km*100)/100).toString().replace('.',',')+' km'):'')+(a.kcal?stat('ENERGÍA', Math.round(a.kcal)+' kcal'):'')+'</div>'+
     (distT && !hasD ? '<div style="margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--bg);font-size:13px;color:var(--ink-soft);line-height:1.45;">Salud no entregó la distancia de este entreno. Puedes escribirla abajo'+(Platform.isNative?', o <span onclick="revAskDist()" style="color:var(--accent-text);font-weight:700;cursor:pointer;">permitir que la app lea la distancia</span>':'')+'.</div>' : '')+
     lbl('NOMBRE')+'<input id="rev-name" type="text" value="'+esc(REV.name)+'" oninput="revNameIn()" style="'+inp+'">'+
@@ -16432,14 +16536,17 @@ function revDraw(){
     (REV.zones.length||zoneDimsOn() ? '<div style="font-size:13px;color:var(--muted);margin:10px 0 6px;">Qué favorece</div><div>'+ZDIMS.map(function(d){ return ch(REV.dims.indexOf(d[0])>=0,'revDim(\''+d[0]+'\')',d[1]); }).join('')+'</div>' : '')+
     (tasks.length||tracks.length||regs.length ? lbl('VINCULAR · OPCIONAL')+
       (tasks.length ? '<div style="font-size:13px;color:var(--muted);margin-bottom:6px;">Completar una tarea con esta sesión</div><div>'+ch(!REV.taskId,'revTask(\'\')','Ninguna')+tasks.map(function(t){ return ch(REV.taskId===t.id,'revTask(\''+t.id+'\')',esc(t.text.length>26?t.text.slice(0,25)+'…':t.text)); }).join('')+'</div>' : '')+
-      (regs.length ? '<div style="font-size:13px;color:var(--muted);margin:6px 0;">Anotar en un registro (Marcas, Finanzas, Hábitos)</div><div>'+ch(!REV.regId,'revReg(\'\')','Ninguno')+regs.map(function(r){ return ch(REV.regId===r.id,'revReg(\''+r.id+'\')',esc((r.name||'Registro').length>24?(r.name||'').slice(0,23)+'…':(r.name||'Registro'))); }).join('')+'</div>' : '')+
+      (regs.length ? '<div style="font-size:13px;color:var(--muted);margin:6px 0;">Anotar en un registro (Marcas, Finanzas, Hábitos)</div><div>'+ch(!REV.regId,'revReg(\'\')','Ninguno')+regs.map(function(r){ return ch(REV.regId===r.id,'revReg(\''+r.id+'\')',esc((r.name||'Registro').length>24?(r.name||'').slice(0,23)+'…':(r.name||'Registro'))); }).join('')+'</div>'+
+        (sel && a.hcType ? '<div onclick="revLinkToggle()" role="checkbox" aria-checked="'+!!REV.link+'" style="display:flex;align-items:flex-start;gap:10px;padding:6px 0 10px;cursor:pointer;"><span style="flex:none;width:18px;height:18px;border-radius:4px;border:1.5px solid '+(REV.link?'var(--accent)':'var(--line)')+';background:'+(REV.link?'var(--accent)':'transparent')+';color:#fff;font-size:13px;line-height:18px;text-align:center;">'+(REV.link?'✓':'')+'</span><span style="font-size:13px;line-height:1.45;"><b>Vincular siempre</b><span style="display:block;color:var(--muted);">Los próximos «'+esc(tn)+'» llegarán con este registro elegido.</span></span></div>' : '') : '')+
       (tracks.length ? '<div style="font-size:13px;color:var(--muted);margin:6px 0;">Responder las preguntas de un seguimiento</div><div>'+ch(!REV.trackId,'revTrack(\'\')','Ninguno')+tracks.map(function(t){ return ch(REV.trackId===t.id,'revTrack(\''+t.id+'\')',esc(t.name)); }).join('')+'</div>' : '') : '')+
     lbl('LOS PRÓXIMOS DE «'+esc(tn.toUpperCase())+'»')+
-    '<div style="display:flex;gap:8px;">'+seg(REV.rule==='ask','revRule(\'ask\')','Preguntarme')+seg(REV.rule==='auto','revRule(\'auto\')','Aceptar solos')+seg(REV.rule==='never','revRule(\'never\')','No importar')+'</div>'+
-    '<div style="display:flex;gap:10px;margin-top:18px;"><button type="button" onclick="revDiscard()" style="padding:14px 18px;border-radius:8px;border:1.5px solid var(--line);background:none;font-size:14px;font-weight:700;color:var(--ink-soft);cursor:pointer;">Descartar</button>'+
-    '<button type="button" class="sbtn" style="flex:1;margin:0;" onclick="revAccept()">Está bien</button></div>'+
+    '<div style="display:flex;gap:8px;">'+seg(REV.rule==='ask','revRule(\'ask\')','Preguntarme')+(REV.link?'':seg(REV.rule==='auto','revRule(\'auto\')','Aceptar solos'))+seg(REV.rule==='never','revRule(\'never\')','No importar')+'</div>'+
+    '<div style="display:flex;flex-wrap:wrap;column-gap:10px;margin-top:18px;"><button type="button" onclick="revDiscard()" style="padding:14px 18px;border-radius:8px;border:1.5px solid var(--line);background:none;font-size:14px;font-weight:700;color:var(--ink-soft);cursor:pointer;">Descartar</button>'+
+    '<button type="button" class="sbtn" style="flex:1;margin:0;" onclick="revAccept()">'+(fill ? (sel.items&&sel.items.length?'Anotar ejercicios':'Anotar') : 'Está bien')+'</button>'+
+    (fill ? '<button type="button" onclick="revAccept(true)" style="width:100%;background:none;border:none;color:var(--accent-text);font-size:13px;font-weight:700;padding:12px 0 0;cursor:pointer;">Aceptar sin anotar</button>' : '')+
     (l.length>1 ? '<button type="button" onclick="revAcceptAll()" style="width:100%;background:none;border:none;color:var(--accent-text);font-size:13px;font-weight:700;padding:12px 0 0;cursor:pointer;">Aceptar todas ('+l.length+')</button>' : '')+
-    '</div>';
+    '</div></div>';
+  if(top) ov.querySelector('.sheet').scrollTop = top;
 }
 function revNameIn(){ var e = document.getElementById('rev-name'), sc = document.getElementById('rev-scope'); if(!e||!sc) return; REV.name = e.value; sc.style.display = (e.value.trim() && e.value.trim()!==REV.name0) ? 'flex' : 'none'; }
 function revZones(){ revSync(); openZonesPicker(REV.zones, function(a){ REV.zones = a; revDraw(); }, 'Zonas de este entreno'); var o = document.getElementById('zone-picker'); if(o) o.style.zIndex = 800; }
@@ -16447,7 +16554,8 @@ function revDim(id){ revSync(); var i = REV.dims.indexOf(id); if(i>=0) REV.dims.
 function revScope(v){ revSync(); REV.scope = v; revDraw(); }
 function revFeel(n){ revSync(); REV.feel = REV.feel===n ? 0 : n; revDraw(); }
 function revTask(id){ revSync(); REV.taskId = id; revDraw(); }
-function revReg(id){ revSync(); REV.regId = id; revDraw(); }
+function revReg(id){ revSync(); REV.regId = id; var a = revCur(), lk = revLinked(a); REV.link = !!(lk && lk.id===id); revDraw(); }
+function revLinkToggle(){ revSync(); REV.link = !REV.link; if(REV.link){ REV.scope = 'all'; if(REV.rule==='auto') REV.rule = 'ask'; } revDraw(); }
 function revTrack(id){ revSync(); REV.trackId = id; revDraw(); }
 function revRule(v){ revSync(); REV.rule = v; revDraw(); }
 function revAskDist(){ try{ var P = hcPlug(); if(P) P.requestAuthorization({read:['workouts','distance']}).then(function(){ toast('Listo: la próxima vez que abras la app se completa la distancia'); hcAutoSync(true); }).catch(function(){}); }catch(e){} }
@@ -16464,8 +16572,14 @@ function revFinish(a, keep){
   else { if(a.hcId) hcIgnoreAdd(a.hcId); actDelete(a.id); }
   saveState(); try{ revBadge(); }catch(e){}
 }
-function revAccept(){
+function revAccept(skip){
   revSync(); var a = revCur(); if(!a) return;
+  var rg = REV.regId ? regById(REV.regId) : null, fill = !skip && !!rg && rg.kind!=='habit';
+  if(a.hcType){
+    var key = revRuleKeyOf(a), lk = hcRegFor(key);
+    if(REV.link && rg){ if(!S.hcRegs) S.hcRegs = {}; S.hcRegs[key] = rg.id; if(REV.rule==='auto') REV.rule = 'ask'; }
+    else if(lk && rg && lk.id===rg.id) delete S.hcRegs[key];
+  }
   var nm = (REV.name||'').trim(), set = function(k, v){ if(v) a[k] = v; else delete a[k]; };
   if(nm && nm!==REV.name0){
     if(!a.name0) a.name0 = REV.name0; a.name = nm; var h0 = (S.timerHistory||[]).find(function(x){ return x.actId===a.id; }); if(h0) h0.name = nm;
@@ -16481,12 +16595,15 @@ function revAccept(){
   set('feel', REV.feel||0);
   if((REV.zones||[]).length) a.zones = REV.zones.slice(); else delete a.zones;
   if((REV.dims||[]).length) a.dims = REV.dims.slice(); else delete a.dims;
-  revApplyRule(a); revFinish(a, true);
+  revApplyRule(a);
+  // Si hay que anotar, el entreno sigue «por revisar» hasta que la anotación se guarde.
+  if(fill){ a.updatedAt = Date.now(); saveState(); } else revFinish(a, true);
   if(REV.taskId){ var t = (S.tasks||[]).find(function(x){ return x.id===REV.taskId; }); if(t && !isDone(t)){ finishUpdate(Object.assign({}, t, {done:true, prog:1, trainAuto:a.date}), true, 1); a.taskId = t.id; saveState(); toast('✓ «'+t.text+'» completada con esta sesión'); } }
   var tr = REV.trackId ? (S.levelTracks||[]).find(function(x){ return x.id===REV.trackId; }) : null;
   var hasNext = revPending().length>0;
   if(tr) revOpenTrack(a, tr);
-  if(REV.regId){ var rg = regById(REV.regId); if(rg){ if(rg.kind==='habit'){ habitSet(rg.id, a.date||todayStr(), true, {}); toast('Hábito marcado: sí'); } else { openRegEntry(rg.id, {date:a.date||todayStr()}); var ee = document.getElementById('reg-entry'); if(ee) ee.style.zIndex = 800; } } }
+  if(rg && rg.kind==='habit' && !skip){ habitSet(rg.id, a.date||todayStr(), true, {}); toast('Hábito marcado: sí'); }
+  if(fill){ removeOverlay('rev-sheet'); render(); openRegEntry(rg.id, {date:a.date||todayStr(), actId:a.id}); var ee = document.getElementById('reg-entry'); if(ee) ee.style.zIndex = 800; return; }
   if(hasNext) { REV.id = null; revNext(); } else { removeOverlay('rev-sheet'); render(); }
 }
 // Las preguntas de un seguimiento se responden con la misma ventana «Registro de sesión», pero ligada al entreno (sin crear otra sesión).
@@ -16502,8 +16619,11 @@ function revDiscard(){
   revFinish(a, false); revNext();
 }
 function revAcceptAll(){
-  revPending().forEach(function(a){ a.review = 'ok'; a.updatedAt = Date.now(); });
-  saveState(); removeOverlay('rev-sheet'); render(); toast('Entrenos aceptados');
+  var left = 0;
+  revPending().forEach(function(a){ if(revLinked(a)){ left++; return; } a.review = 'ok'; a.updatedAt = Date.now(); });
+  saveState(); try{ revBadge(); }catch(e){}
+  if(left){ toast(left===1 ? 'Queda 1 entreno vinculado por completar' : 'Quedan '+left+' entrenos vinculados por completar'); var n = revPending()[0]; revInit(n); revDraw(); render(); return; }
+  removeOverlay('rev-sheet'); render(); toast('Entrenos aceptados');
 }
 function revNext(){ if(revPending().length){ var n = revPending()[0]; revInit(n); revDraw(); } else { removeOverlay('rev-sheet'); toast('Todo revisado'); } render(); }
 // Aviso destacado ANTES del permiso de Health Connect (exigido por Google Play): qué se lee, para qué y qué NO se hace.
@@ -24948,7 +25068,7 @@ function timerRecordBest(step){
   if(!TR.preview){
     if(reg && m){
       var vals = {}; vals[step.metricId] = val; if(wt && step.metricId2) vals[step.metricId2] = wt;
-      var entry = {id:uid(), date:todayStr(), label:step.name, taskId:TR.taskId||null, taskName:TR.taskName||null, values:vals, note:'', ts:Date.now()};
+      var entry = {id:uid(), date:todayStr(), label:step.name, taskId:TR.taskId||null, taskName:TR.taskName||null, values:vals, note:(step.sNote||''), ts:Date.now()};
       reg.entries = (reg.entries||[]).concat([entry]); reg.updatedAt = new Date().toISOString();
       try{ syncRegXP(reg, entry); }catch(e){}
       res.saved = reg.name;
@@ -25707,6 +25827,7 @@ function timerHistToReg(id,regId){
   saveState();
   if(reg.kind==='habit'){ openRegEntry(regId,{date:h.date}); return; }
   var label = (h.exercises&&h.exercises.length===1) ? h.exercises[0] : h.name;
+  if((reg.items||[]).length && !mkItemOf(reg, label)) label = ''; // en un registro con lista se elige el ejercicio, no el nombre del entreno
   openRegEntry(regId,{date:h.date,label:label});
   // Prellenado de métricas según nombre/unidad
   setTimeout(function(){
@@ -29789,7 +29910,7 @@ function openQuickAdd(regId, forceChooser){
     var pick = regById(regId) || regById(S._qaReg) || regs.filter(function(r){return r.kind==='finance';})[0] || regs[0];
     if(forceChooser && pick.kind==='finance'){ pick = regs.filter(function(r){return r.kind!=='finance';})[0] || pick; }
     if(pick.kind==='finance' && !forceChooser){ S._qaReg = pick.id; openRegEntry(pick.id, {}); return; }
-    QA = {regId:pick.id, catId:null, dir:'out', status:'done', date:todayStr(), label:'', amount:'', values:{}, axes:[]};
+    QA = {drafts:{}, note:'', dirty:false, regId:pick.id, catId:null, dir:'out', status:'done', date:todayStr(), label:'', amount:'', values:{}, axes:[]};
     ov.innerHTML = '<div class="sheet" id="qa-sheet">'+qaBodyHTML()+'</div>';
   }
   document.body.appendChild(ov);
@@ -29812,7 +29933,7 @@ function qaBodyHTML(){
   var dl = sugHTML('qa-label', Object.keys(labels));
   var head = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><span class="serif" style="font-weight:700;font-size:19px;">Anotar</span><button aria-label="Cerrar" onclick="closeQuickAdd()" style="background:none;border:none;font-size:24px;color:var(--muted);cursor:pointer;line-height:1;">×</button></div>';
   var dateRow = '<div style="margin:12px 0 0;">'+dateFieldHTML('qa-date', QA.date, false, false)+'</div>';
-  var save = function(label){ return '<button onclick="qaSave()" style="width:100%;margin-top:14px;background:var(--accent);color:#fff;border:none;border-radius:12px;padding:14px;font-size:15px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">'+label+'</button>'; };
+  var save = function(label){ return '<button id="qa-save" onclick="qaSave()" style="width:100%;margin-top:14px;background:var(--accent);color:#fff;border:none;border-radius:12px;padding:14px;font-size:15px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">'+label+'</button>'; };
   if(reg.kind==='finance'){
     return head+chips+dirSegHTML('qa-dir-seg', QA.dir, 'qaDir')+
       '<div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:12px 0 6px;">Categoría</div><div id="qa-cats">'+qaCatsHTML()+'</div>'+
@@ -29828,20 +29949,38 @@ function qaBodyHTML(){
   if((reg.items||[]).length && !QA.label && !QA._mkTouched) QA.label = reg.items[0].name;
   return head+chips+recHTML+'<div id="qa-mk-chips">'+mkChips(reg, QA.label, 'qaMkPick')+'</div>'+
     '<input id="qa-label" class="finp" type="text" autocomplete="off" placeholder="'+esc(reg.labelHint||'Concepto (opcional)')+'" value="'+esc(QA.label)+'" oninput="QA.label=this.value;QA._mkTouched=1;qaMkSync();sugUpdate(\'qa-label\')" onfocus="sugUpdate(\'qa-label\')" style="margin:6px 0 10px;"/>'+dl+
-    '<div id="qa-mets">'+qaMetsHTML(reg)+'</div>'+
+    '<div id="qa-mets" oninput="QA.dirty=true;qaDraftsPaint()">'+qaMetsHTML(reg)+'</div>'+
+    '<textarea id="qa-note" class="finp" rows="2" maxlength="300" placeholder="Notas (opcional)" aria-label="Notas" oninput="QA.note=this.value;QA.dirty=true" style="margin:0 0 10px;resize:vertical;font-family:Inter,sans-serif;line-height:1.4;">'+esc(QA.note||'')+'</textarea>'+
+    '<div id="qa-drafts">'+mkDraftsHTML(reg, (reg.items||[]).length ? mkDraftList(QA.drafts, mkNorm((QA.label||'').trim())) : [])+'</div>'+
     qaAxesHTML()+dateRow+save('Guardar');
 }
 function qaMetsHTML(reg){
   var mets = mkMetricsFor(reg, QA.label).filter(function(m){return (m.name||'').trim();});
   return mets.map(function(m){ return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;"><span style="font-size:13px;font-weight:600;color:var(--ink);flex:1;min-width:0;">'+esc(m.name)+'</span>'+mkInput(m, 'qa-m-'+m.id, QA.values[m.id]!=null?QA.values[m.id]:'', 'oninput="QA.values[\''+m.id+'\']=this.value"', '0')+'<span style="font-size:12px;color:var(--muted);width:44px;">'+esc(m.unit||'')+'</span></div>'; }).join('');
 }
-function qaMkPick(n){ QA.label = n; var i = document.getElementById('qa-label'); if(i) i.value = n; qaMkSync(); }
+function qaMkPick(n){
+  var reg = regById(QA.regId), cur = (QA.label||'').trim(), ck = mkNorm(cur), nk = mkNorm(n);
+  if(reg && (reg.items||[]).length && ck!==nk){
+    QA.drafts = QA.drafts||{};
+    if(ck && QA.dirty){ if(Object.keys(QA.values).some(function(id){ return String(QA.values[id])!==''; })) QA.drafts[ck] = {name:cur, values:Object.assign({},QA.values), note:QA.note||''}; else delete QA.drafts[ck]; }
+    var d = QA.drafts[nk]; QA.values = d ? Object.assign({},d.values) : {}; QA.note = d ? d.note : ''; QA.dirty = !!d;
+    var t = document.getElementById('qa-note'); if(t) t.value = QA.note;
+  }
+  QA.label = n; QA._mkTouched = 1; var i = document.getElementById('qa-label'); if(i) i.value = n; qaMkSync(); qaDraftsPaint();
+}
+function qaDraftsPaint(){
+  var reg = regById(QA.regId); if(!reg || !(reg.items||[]).length) return;
+  var list = mkDraftList(QA.drafts, mkNorm((QA.label||'').trim())), box = document.getElementById('qa-drafts'), btn = document.getElementById('qa-save');
+  if(box) box.innerHTML = mkDraftsHTML(reg, list);
+  var n = list.length + (QA.dirty && Object.keys(QA.values).some(function(id){ return String(QA.values[id])!==''; }) ? 1 : 0);
+  if(btn) btn.textContent = n>1 ? 'Guardar '+n+' ejercicios' : 'Guardar';
+}
 function qaMkSync(){
   var reg = regById(QA.regId), box = document.getElementById('qa-mets'); if(!reg||!box||!(reg.items||[]).length) return;
   box.innerHTML = qaMetsHTML(reg); var c = document.getElementById('qa-mk-chips'); if(c) c.innerHTML = mkChips(reg, QA.label, 'qaMkPick');
 }
 function qaRefresh(){ var sh=document.getElementById('qa-sheet'); if(sh){ var d=document.getElementById('qa-date'); if(d) QA.date=d.value||QA.date; sh.innerHTML=qaBodyHTML(); } }
-function qaSelectReg(id){ var _fr = regById(id); if(_fr && _fr.kind==='finance'){ S._qaReg=id; closeQuickAdd(); openRegEntry(id,{}); return; } var d=document.getElementById('qa-date'); if(d) QA.date=d.value||QA.date; QA.regId=id; QA.catId=null; QA._catNew=false; QA.label=''; QA.amount=''; QA.values={}; QA.axes=[]; S._qaReg=id; qaRefresh(); setTimeout(function(){ var a=document.getElementById('qa-amount')||document.getElementById('qa-label'); if(a&&a.focus) a.focus(); },60); }
+function qaSelectReg(id){ var _fr = regById(id); if(_fr && _fr.kind==='finance'){ S._qaReg=id; closeQuickAdd(); openRegEntry(id,{}); return; } var d=document.getElementById('qa-date'); if(d) QA.date=d.value||QA.date; QA.regId=id; QA.catId=null; QA._catNew=false; QA.label=''; QA.amount=''; QA.values={}; QA.axes=[]; QA.drafts={}; QA.note=''; QA.dirty=false; S._qaReg=id; qaRefresh(); setTimeout(function(){ var a=document.getElementById('qa-amount')||document.getElementById('qa-label'); if(a&&a.focus) a.focus(); },60); }
 function qaColChips(){
   var regs = regList().filter(function(r){return r.kind!=='cycle';});
   return '<div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;margin-bottom:4px;">'+regs.map(function(r){ return '<button onclick="qaSelectReg(\''+r.id+'\')" style="flex-shrink:0;display:flex;align-items:center;gap:6px;padding:7px 12px;border-radius:8px;border:1.5px solid var(--line);background:var(--paper);color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">'+esc(r.name)+'</button>'; }).join('')+'<button style="flex-shrink:0;padding:7px 12px;border-radius:8px;border:1.5px solid var(--accent);background:var(--accent-bg);color:var(--ink);font-size:13px;font-weight:700;font-family:Inter,sans-serif;">Libro, película…</button></div>';
@@ -29898,7 +30037,7 @@ function qaRecent(i){
   var e = (QA._recents||[])[i]; if(!e) return; var reg = regById(QA.regId);
   QA.label = e.label||'';
   if(reg.kind==='finance'){ QA.dir = e.dir||'out'; QA.amount = String(Math.round(e.amount)); }
-  else { QA.values = {}; (reg.metrics||[]).forEach(function(m){ if(e.values && e.values[m.id]!=null) QA.values[m.id] = String(e.values[m.id]); }); }
+  else { QA.values = {}; QA.note = ''; QA.dirty = true; (reg.metrics||[]).forEach(function(m){ if(e.values && e.values[m.id]!=null) QA.values[m.id] = String(e.values[m.id]); }); }
   qaRefresh();
   setTimeout(function(){ var a=document.getElementById('qa-amount'); if(a){ a.focus(); try{ a.select(); }catch(_){} } },60);
 }
@@ -29918,14 +30057,19 @@ function qaSave(){
     entry.dir = QA.dir; entry.amount = amt; entry.catId = QA.catId||null; entry.status = QA.status; if(QA.status==='expected') entry.expectedAmount = amt;
     var _cn = (regCatById(reg,QA.catId)||{}).name||''; msg = (QA.status==='expected'?'Esperado: ':'Anotado: ')+((label||_cn)?(label||_cn)+' ':'')+(QA.dir==='in'?'+':'−')+fmtMoney(amt,reg.currency).replace('−','');
   } else {
-    var vals = {}, any = false;
-    mkMetricsFor(reg, label).forEach(function(m){ var v = parseNumInput(QA.values[m.id]||''); if(!isNaN(v)){ vals[m.id]=v; any=true; } });
+    var vals = {}, any = false, note = (QA.note||'').trim();
+    mkMetricsFor(reg, label).forEach(function(m){ var v = parseNumInput(String(QA.values[m.id]||'')); if(!isNaN(v)){ vals[m.id]=v; any=true; } });
+    var extra = (reg.items||[]).length ? mkDraftList(QA.drafts, mkNorm(label)) : [];
+    if(extra.length && (!any || !QA.dirty)){ var first = extra.shift(); entry.label = first.label; vals = first.values; note = first.note; any = true; }
     if(!any){ toast('Escribe al menos un valor'); return; }
-    entry.values = vals; entry.note = ''; msg = 'Anotado en '+reg.name;
+    entry.values = vals; entry.note = note; msg = 'Anotado en '+reg.name;
     if(QA.axes && QA.axes.length) entry.axes = QA.axes.slice();
   }
+  var more = (reg.kind==='metrics' && extra ? extra : []).map(function(x, i){ return Object.assign({}, entry, {id:uid(), label:x.label, values:x.values, note:x.note, ts:entry.ts+i+1}); });
   var recs = reg.kind==='metrics' ? regRecordsBroken(reg, entry) : [];
-  reg.entries = (reg.entries||[]).concat([entry]); reg.updatedAt = new Date().toISOString();
+  more.forEach(function(e){ recs = recs.concat(regRecordsBroken(reg, e)); });
+  reg.entries = (reg.entries||[]).concat([entry]).concat(more); reg.updatedAt = new Date().toISOString();
+  if(more.length){ msg = (more.length+1)+' ejercicios anotados'; more.forEach(function(e){ try{ skEnsureForEntry(reg, e); }catch(_){} try{ syncRegXP(reg, e); }catch(_){} }); }
   try{ skEnsureForEntry(reg, entry); }catch(e){}
   try{ syncRegXP(reg, entry); }catch(e){}
   syncRegGoalsToPlan(reg); S._qaReg = reg.id; saveState();
@@ -40155,7 +40299,7 @@ proCapturePendingFromURL();
 // Aquí se compara APP_VERSION con version.json (siempre pedido sin caché).
 // Los datos viven en localStorage/Firebase, que NO se tocan al recargar.
 // IMPORTANTE: al publicar una versión nueva, cambiar el número aquí Y en version.json.
-var APP_VERSION = '2026.11.26.304';
+var APP_VERSION = '2026.11.26.306';
 function checkForUpdate(){
   fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
     .then(function(r){ return r.json(); })
