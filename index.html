@@ -19446,7 +19446,11 @@ function clDispName(c){ return clPrivOn() ? clAlias(c) : (c.name||''); }
 function clFirst(c){ return String(c.name||'').trim().split(/\s+/)[0]||''; }
 function colTaskIdText(t){
   var a = colTaskIdText0(t), r = projRefInfo(t), b = '';
-  if(r && t.projRef.show!==false){ b = String(r.label||''); if(b.length>30) b = b.slice(0,29)+'…'; }
+  if(r && t.projRef.show!==false){
+    b = String(r.label||''); if(b.length>30) b = b.slice(0,29)+'…';
+    var f = projFocus(t);
+    if(f){ var nums = []; (r.p.sections||[]).forEach(function(sc,si){ gnLeaves(sc,si).forEach(function(l){ if(f[l.node.id]) nums.push(l.num); }); }); if(nums.length) b += ' · '+nums.slice(0,3).join(', ')+(nums.length>3?'…':''); }
+  }
   return a && b ? a+' · '+b : (a||b);
 }
 function colTaskIdText0(t){
@@ -23498,40 +23502,83 @@ function gnWeek(){
   var e = new Date(m); e.setDate(m.getDate()+6);
   return {from:localDateStr(m), to:localDateStr(e)};
 }
-function gnItems(){
-  var w = gnWeek(), out = [];
+// Un punto está cubierto si él o un punto superior tiene tarea, o si hay una tarea vinculada a su sección o a todo el proyecto.
+function gnRefs(pid){
+  var r = {all:[], sec:{}, node:{}};
+  (S.tasks||[]).forEach(function(t){
+    var x = t.projRef; if(!x || x.pid!==pid) return;
+    if(x.nid) r.node[x.nid] = 1; else if(x.sid) r.sec[x.sid] = 1; else r.all.push(t);
+  });
+  return r;
+}
+// Puntos de una sección con sus puntos superiores
+function gnLeaves(sc, si){
+  var out = [];
+  var walk = function(list, prefix, up){
+    (list||[]).forEach(function(n,i){
+      var num = prefix+(i+1), chain = up.concat([n]);
+      if(n.children && n.children.length) walk(n.children, num+'.', chain);
+      else out.push({node:n, num:num, chain:chain});
+    });
+  };
+  walk(sc.tasks, (si+1)+'.', []);
+  return out;
+}
+// rows: puntos de la semana sin ninguna tarea. ask: tareas de todo el proyecto sin puntos elegidos esta semana.
+function gnScan(){
+  var w = gnWeek(), out = [], ids = {};
+  (S.tasks||[]).forEach(function(t){ ids[t.id] = 1; });
   (S.projects||[]).forEach(function(p){ try{ ptNormalize(p); }catch(e){} });
   (S.projects||[]).forEach(function(p){
     if(p.type==='clients' || p.type==='table' || p.ganttNudge===false) return;
-    var rows = [];
+    var ref = gnRefs(p.id), rows = [], broad = [], other = [];
     (p.sections||[]).forEach(function(sc,si){
-      flattenForConexiones(sc.tasks||[], (si+1)+'.').forEach(function(it){
-        var n = it.t; if(n.children && n.children.length) return;
-        if(!n.start) return;
-        var end = n.end || n.start;
-        if(n.start>w.to || end<w.from) return;
-        if((n.pct||0)>=100) return;
-        if(n.linkedTaskId && S.tasks.some(function(x){ return x.id===n.linkedTaskId; })) return;
-        rows.push({sid:sc.id, node:n, num:it.num});
+      gnLeaves(sc, si).forEach(function(l){
+        var n = l.node; if((n.pct||0)>=100) return;
+        if(l.chain.some(function(c){ return (c.linkedTaskId && ids[c.linkedTaskId]) || ref.node[c.id]; })) return;
+        if(ref.sec[sc.id]) return;
+        var end = n.end || n.start, now = !!n.start && n.start<=w.to && end>=w.from;
+        var it = {sid:sc.id, node:n, num:l.num, late:!!n.start && end<w.from};
+        if(now) (ref.all.length ? broad : rows).push(it); else if(ref.all.length) other.push(it);
       });
     });
-    if(rows.length) out.push({p:p, rows:rows});
+    var ask = [], seen = {};
+    if(broad.length) ref.all.forEach(function(t){
+      var k = String(t.text||''); if(seen[k]) return;
+      var same = ref.all.filter(function(x){ return String(x.text||'')===k; });
+      if(same.every(function(x){ return x.done; })) return;
+      if(same.some(function(x){ return x.projRef.wk===w.from; })) return;
+      seen[k] = 1; ask.push({tid:t.id, text:k});
+    });
+    if(rows.length || ask.length) out.push({p:p, rows:rows, ask:ask, broad:broad, other:other});
   });
   return out;
 }
+function gnItems(){ return gnScan().filter(function(x){ return x.rows.length; }); }
 function gnCardHTML(sel){
   if(sel!=='semana') return '';
   var w = gnWeek(); if(S.gnSnooze===w.from) return '';
-  var g = gnItems(); if(!g.length) return '';
-  var n = g.reduce(function(a,x){ return a+x.rows.length; }, 0);
-  var first = g[0].rows.slice(0,2).map(function(r){ return esc(r.num+' '+r.node.name); }).join(' · ');
-  var who = g.length===1 ? 'del proyecto «'+esc(g[0].p.name)+'»' : g.length+' proyectos';
-  return '<div class="card" style="margin-bottom:14px;padding:14px;border-left:3px solid var(--accent);">'+
-    '<div style="font-weight:700;font-size:14px;color:var(--ink);">'+n+(n===1?' punto del Gantt sin tarea esta semana':' puntos del Gantt sin tarea esta semana')+'</div>'+
-    '<div style="font-size:12px;color:var(--ink-soft);margin-top:4px;line-height:1.5;">Según la carta Gantt '+who+', corresponden a esta semana y aún no tienen una tarea asociada: '+first+(n>2?' y '+(n-2)+' más':'')+'.</div>'+
-    '<div style="display:flex;align-items:center;gap:10px;margin-top:10px;"><button type="button" onclick="openGanttNudge()" style="background:var(--accent);color:#fff;border:none;border-radius:8px;padding:9px 16px;font-size:13px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">Revisar</button>'+
+  var g = gnScan(); if(!g.length) return '';
+  var un = g.filter(function(x){ return x.rows.length; }), as = g.filter(function(x){ return x.ask.length; });
+  var n = un.reduce(function(a,x){ return a+x.rows.length; }, 0);
+  var list = function(rows){ return rows.slice(0,2).map(function(r){ return esc(r.num+' '+r.node.name); }).join(' · ')+(rows.length>2?' y '+(rows.length-2)+' más':''); };
+  var sub = 'font-size:12px;color:var(--ink-soft);margin-top:4px;line-height:1.5;';
+  var h = '';
+  if(n){
+    var who = un.length===1 ? 'del proyecto «'+esc(un[0].p.name)+'»' : 'de '+un.length+' proyectos';
+    h += '<div style="font-weight:700;font-size:14px;color:var(--ink);">'+n+(n===1?' punto del Gantt sin tarea esta semana':' puntos del Gantt sin tarea esta semana')+'</div>'+
+      '<div style="'+sub+'">Según la carta Gantt '+who+', '+(n===1?'corresponde a esta semana y ninguna tarea lo incluye':'corresponden a esta semana y ninguna tarea los incluye')+': '+list(un.reduce(function(a,x){ return a.concat(x.rows); }, []))+'.</div>';
+  }
+  if(as.length){
+    var x = as[0], more = as.reduce(function(a,y){ return a+y.ask.length; }, 0)-1;
+    h += '<div style="font-weight:700;font-size:14px;color:var(--ink);'+(n?'margin-top:12px;padding-top:12px;border-top:1px solid var(--line);':'')+'">Elige en qué avanzar esta semana</div>'+
+      '<div style="'+sub+'">«'+esc(x.ask[0].text)+'» abarca todo el proyecto «'+esc(x.p.name)+'»'+(more>0?' (y hay '+more+(more===1?' tarea más así':' tareas más así')+')':'')+'. Según la carta Gantt, esta semana corresponde: '+list(x.broad)+'.</div>';
+  }
+  return '<div class="card" style="margin-bottom:14px;padding:14px;border-left:3px solid var(--accent);">'+h+
+    '<div style="display:flex;align-items:center;gap:10px;margin-top:10px;"><button type="button" onclick="openGanttNudge()" style="background:var(--accent);color:#fff;border:none;border-radius:8px;padding:9px 16px;font-size:13px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">'+(n?'Revisar':'Elegir')+'</button>'+
     '<button type="button" onclick="gnSnoozeWeek()" style="background:none;border:none;color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;padding:9px 6px;font-family:Inter,sans-serif;">Ahora no</button></div></div>';
 }
+var GN = {sel:{}, more:{}};
 function gnSnoozeWeek(){ S.gnSnooze = gnWeek().from; saveState(); render(); toast('No se mostrará más esta semana'); }
 function toggleGanttNudge(pid){
   var p = (S.projects||[]).find(function(x){ return x.id===pid; }); if(!p) return;
@@ -23543,19 +23590,21 @@ function openGanttNudge(){
   var ov = document.createElement('div'); ov.className='overlay'; ov.id='gn-sheet';
   ov.addEventListener('click', function(e){ if(e.target===ov) removeOverlay('gn-sheet'); });
   ov.innerHTML = '<div class="sheet" id="gn-body"></div>';
+  GN = {sel:{}, more:{}};
   document.body.appendChild(ov); gnDraw();
 }
 function gnDraw(){
   var b = document.getElementById('gn-body'); if(!b) return;
-  var g = gnItems();
-  if(!g.length){ removeOverlay('gn-sheet'); toast('Todo lo de esta semana ya tiene tarea'); return; }
-  var w = gnWeek();
+  var g = gnScan();
+  if(!g.length){ removeOverlay('gn-sheet'); toast('Lo de esta semana ya está organizado'); return; }
+  var anyRows = g.some(function(x){ return x.rows.length; });
   var h = '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;"><div><div class="serif" style="font-weight:700;font-size:18px;">Esta semana en tus proyectos</div>'+
-    '<div style="font-size:12px;color:var(--muted);margin-top:3px;line-height:1.5;">Puntos de la carta Gantt que corresponden a esta semana y no tienen tarea asociada. Vincula una tarea existente o crea una en Hoy.</div></div>'+
+    '<div style="font-size:12px;color:var(--muted);margin-top:3px;line-height:1.5;">'+(anyRows?'Puntos de la carta Gantt que corresponden a esta semana y ninguna tarea los incluye.':'Según la carta Gantt, estos puntos corresponden a esta semana.')+'</div></div>'+
     '<button aria-label="Cerrar" onclick="removeOverlay(\'gn-sheet\')" style="background:none;border:none;font-size:24px;color:var(--muted);cursor:pointer;line-height:1;">×</button></div>';
   g.forEach(function(x){
     h += '<div style="display:flex;align-items:center;margin:16px 0 6px;"><span style="flex:1;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;">'+esc(x.p.name)+'</span>'+
       '<button type="button" onclick="gnMute(\''+x.p.id+'\')" style="background:none;border:none;color:var(--muted);font-size:12px;cursor:pointer;font-family:Inter,sans-serif;">No avisar de este proyecto</button></div>';
+    x.ask.forEach(function(q){ h += gnAskHTML(x, q); });
     x.rows.forEach(function(r){
       var a = r.node.start, e = r.node.end;
       var rng = e && e!==a ? formatDateShort(a)+' – '+formatDateShort(e) : formatDateShort(a);
@@ -23570,6 +23619,60 @@ function gnDraw(){
   });
   h += '<button type="button" onclick="removeOverlay(\'gn-sheet\')" style="width:100%;background:none;border:1.5px solid var(--line);border-radius:8px;padding:12px;font-size:14px;font-weight:700;color:var(--ink);cursor:pointer;font-family:Inter,sans-serif;margin-top:14px;">Listo</button>';
   var sc = b.scrollTop; b.innerHTML = h; b.scrollTop = sc;
+}
+function gnKey(pid, text){ return pid+'|'+text; }
+// Selección de la semana para una tarea de todo el proyecto: parte con lo que indica la carta
+function gnSel(x, q){
+  var k = gnKey(x.p.id, q.text);
+  if(!GN.sel[k]){ GN.sel[k] = {}; x.broad.forEach(function(r){ GN.sel[k][r.node.id] = 1; }); }
+  return GN.sel[k];
+}
+function gnAskHTML(x, q){
+  var sel = gnSel(x, q), k = gnKey(x.p.id, q.text), arg = "'"+x.p.id+"','"+q.tid+"'";
+  var row = function(r){
+    var on = !!sel[r.node.id], a = r.node.start, e = r.node.end;
+    var rng = a ? (e && e!==a ? formatDateShort(a)+' – '+formatDateShort(e) : formatDateShort(a)) : 'Sin fecha';
+    return '<button type="button" role="checkbox" aria-checked="'+on+'" onclick="gnPick('+arg+',\''+r.node.id+'\')" style="display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;padding:10px 0;background:none;border:none;border-top:1px solid var(--line-soft);cursor:pointer;font-family:Inter,sans-serif;">'+
+      '<span style="flex-shrink:0;width:18px;height:18px;margin-top:1px;border-radius:4px;border:1.5px solid '+(on?'var(--accent)':'var(--muted-soft)')+';background:'+(on?'var(--accent)':'transparent')+';color:#fff;font-size:12px;line-height:15px;text-align:center;font-weight:700;">'+(on?'✓':'')+'</span>'+
+      '<span style="flex:1;min-width:0;"><span style="display:block;font-size:14px;font-weight:600;color:var(--ink);word-break:break-word;">'+esc(r.num+' '+r.node.name)+'</span>'+
+      '<span style="display:block;font-size:12px;color:var(--muted);margin-top:2px;">'+rng+(r.late?' · atrasado':'')+((r.node.pct||0)>0?' · '+r.node.pct+'%':'')+'</span></span></button>';
+  };
+  var other = x.other.slice().sort(function(a,b){ return (b.late?1:0)-(a.late?1:0); });
+  var n = Object.keys(sel).length;
+  var h = '<div style="padding:12px;border:1.5px solid var(--line);border-radius:8px;margin-bottom:8px;background:var(--paper);">'+
+    '<div style="font-size:14px;font-weight:700;color:var(--ink);word-break:break-word;">'+esc(q.text)+'</div>'+
+    '<div style="font-size:12px;color:var(--muted);margin:3px 0 8px;line-height:1.5;">Vinculada a todo el proyecto. Marca en qué trabajarás esta semana.</div>'+
+    x.broad.map(row).join('');
+  if(other.length){
+    if(GN.more[k]) h += '<div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;padding:10px 0 4px;">Otros puntos pendientes</div>'+other.map(row).join('');
+    else h += '<button type="button" onclick="gnMore('+arg+')" style="background:none;border:none;border-top:1px solid var(--line-soft);width:100%;text-align:left;color:var(--accent-text);font-size:13px;font-weight:700;cursor:pointer;padding:10px 0 4px;font-family:Inter,sans-serif;">Ver otros puntos pendientes ('+other.length+')</button>';
+  }
+  h += '<div style="display:flex;align-items:center;gap:10px;margin-top:10px;">'+
+    '<button type="button" onclick="gnSaveFocus('+arg+',false)" '+(n?'':'disabled ')+'style="flex:1;background:var(--accent);border:none;border-radius:8px;padding:10px;font-size:13px;font-weight:700;color:#fff;cursor:pointer;font-family:Inter,sans-serif;'+(n?'':'opacity:.45;')+'">Guardar'+(n?' ('+n+')':'')+'</button>'+
+    '<button type="button" onclick="gnSaveFocus('+arg+',true)" style="background:none;border:none;color:var(--muted);font-size:13px;font-weight:700;cursor:pointer;padding:9px 6px;font-family:Inter,sans-serif;">Ninguno esta semana</button></div></div>';
+  return h;
+}
+function gnFind(pid, tid){
+  var x = gnScan().find(function(y){ return y.p.id===pid; }); if(!x) return null;
+  var q = x.ask.find(function(y){ return y.tid===tid; }); return q ? {x:x, q:q} : null;
+}
+function gnPick(pid, tid, nid){ var f = gnFind(pid, tid); if(!f) return; var sel = gnSel(f.x, f.q); if(sel[nid]) delete sel[nid]; else sel[nid] = 1; gnDraw(); }
+function gnMore(pid, tid){ var f = gnFind(pid, tid); if(!f) return; GN.more[gnKey(pid, f.q.text)] = 1; gnDraw(); }
+function gnSaveFocus(pid, tid, none){
+  var f = gnFind(pid, tid); if(!f) return;
+  var ids = none ? [] : Object.keys(gnSel(f.x, f.q)); if(!none && !ids.length) return;
+  var wk = gnWeek().from;
+  (S.tasks||[]).forEach(function(t){
+    var r = t.projRef; if(!r || r.pid!==pid || r.sid || r.nid || String(t.text||'')!==f.q.text) return;
+    r.wk = wk; r.focus = ids.slice();
+  });
+  saveState(); render(); gnDraw();
+  toast(none ? 'Se volverá a preguntar la próxima semana' : '✓ Puntos de la semana guardados');
+}
+// Puntos elegidos para esta semana en una tarea de todo el proyecto
+function projFocus(t){
+  var r = t && t.projRef; if(!r || r.sid || r.nid || !r.focus || !r.focus.length || r.wk!==gnWeek().from) return null;
+  var o = {}; r.focus.forEach(function(id){ o[id] = 1; }); return o;
 }
 function gnMute(pid){ var p=(S.projects||[]).find(function(x){return x.id===pid;}); if(!p) return; p.ganttNudge=false; saveState(); render(); gnDraw(); toast('Sin avisos de este proyecto. Puedes reactivarlos en el menú ⋯ del proyecto.'); }
 
@@ -23647,7 +23750,7 @@ function mProjClear(){ delete M.task.projRef; M.projOpen = false; mProjRedraw();
 var PA = null;
 function paRows(){
   var info = projRefInfo(S.tasks.find(function(x){ return x.id===PA.tid; })); if(!info) return null;
-  var w = gnWeek(), out = [];
+  var w = gnWeek(), out = [], foc = projFocus(S.tasks.find(function(x){ return x.id===PA.tid; }));
   (info.p.sections||[]).forEach(function(sc,si){
     if(info.s && sc.id!==info.s.id) return;
     var _sub = info.n ? projSubIds(info.n) : null;
@@ -23657,7 +23760,7 @@ function paRows(){
       if((n.pct||0)>=100) return;
       if(n.linkedTaskId && S.tasks.some(function(x){ return x.id===n.linkedTaskId; })) return;
       var end = n.end || n.start, wk = !!n.start && n.start<=w.to && end>=w.from;
-      out.push({node:n, num:it.num, sec:sc.name, wk:wk});
+      out.push({node:n, num:it.num, sec:sc.name, wk:wk, foc:!!(foc && foc[n.id])});
     });
   });
   return {info:info, rows:out};
@@ -23666,7 +23769,7 @@ function paOpen(taskId){
   var t = S.tasks.find(function(x){ return x.id===taskId; }); if(!t || !projRefInfo(t)) return;
   PA = {tid:taskId, sel:{}, all:false};
   var d = paRows(); if(!d.rows.length){ toast('Todos los puntos de «'+d.info.label+'» ya están completos'); return; }
-  if(!d.rows.some(function(r){ return r.wk; })) PA.all = true;
+  if(!d.rows.some(function(r){ return r.wk || r.foc; })) PA.all = true;
   removeOverlay('pa-sheet');
   var ov = document.createElement('div'); ov.className='overlay'; ov.id='pa-sheet';
   ov.addEventListener('click', function(e){ if(e.target===ov) removeOverlay('pa-sheet'); });
@@ -23676,7 +23779,7 @@ function paOpen(taskId){
 function paDraw(){
   var b = document.getElementById('pa-body'); if(!b || !PA) return;
   var t = S.tasks.find(function(x){ return x.id===PA.tid; }), d = paRows(); if(!t || !d){ removeOverlay('pa-sheet'); return; }
-  var wk = d.rows.filter(function(r){ return r.wk; }), rest = d.rows.filter(function(r){ return !r.wk; });
+  var fc = d.rows.filter(function(r){ return r.foc; }), wk = d.rows.filter(function(r){ return r.wk && !r.foc; }), rest = d.rows.filter(function(r){ return !r.wk && !r.foc; });
   var row = function(r){
     var id = r.node.id, on = PA.sel[id]!=null, cur = r.node.pct||0, dep = Math.max(0, r.num.split('.').length-2);
     var ctl = '';
@@ -23706,10 +23809,11 @@ function paDraw(){
   var h = '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:6px;"><div><div class="serif" style="font-weight:700;font-size:18px;">¿En qué avanzaste?</div>'+
     '<div style="font-size:12px;color:var(--muted);margin-top:3px;line-height:1.5;">Con «'+esc(t.text)+'» en '+(d.info.n?'«'+esc(d.info.n.name)+'» de ':(d.info.s?'la sección «'+esc(d.info.s.name)+'» de ':''))+'«'+esc(d.info.p.name)+'». Marca los puntos que avanzaron y ajusta cuánto con la barra.</div></div>'+
     '<button aria-label="Cerrar" onclick="removeOverlay(\'pa-sheet\')" style="background:none;border:none;font-size:24px;color:var(--muted);cursor:pointer;line-height:1;">×</button></div>';
-  if(wk.length) h += lab('Previstos esta semana')+groups(wk);
-  else h += '<div style="font-size:12px;color:var(--muted);margin:12px 0 4px;line-height:1.5;">No hay puntos previstos para esta semana. Estos son los que siguen pendientes.</div>';
+  if(fc.length) h += lab('Elegidos para esta semana')+groups(fc);
+  if(wk.length) h += lab(fc.length?'También previstos esta semana':'Previstos esta semana')+groups(wk);
+  else if(!fc.length) h += '<div style="font-size:12px;color:var(--muted);margin:12px 0 4px;line-height:1.5;">No hay puntos previstos para esta semana. Estos son los que siguen pendientes.</div>';
   if(rest.length){
-    if(PA.all) h += lab(wk.length?'Otros puntos pendientes':'Puntos pendientes')+groups(rest);
+    if(PA.all) h += lab(wk.length||fc.length?'Otros puntos pendientes':'Puntos pendientes')+groups(rest);
     else h += '<button type="button" onclick="PA.all=true;paDraw()" style="background:none;border:none;color:var(--accent-text);font-size:13px;font-weight:700;cursor:pointer;padding:10px 2px;font-family:Inter,sans-serif;">Ver otros puntos pendientes ('+rest.length+')</button>';
   }
   var n = Object.keys(PA.sel).length;
@@ -40478,7 +40582,7 @@ proCapturePendingFromURL();
 // Aquí se compara APP_VERSION con version.json (siempre pedido sin caché).
 // Los datos viven en localStorage/Firebase, que NO se tocan al recargar.
 // IMPORTANTE: al publicar una versión nueva, cambiar el número aquí Y en version.json.
-var APP_VERSION = '2026.11.26.309';
+var APP_VERSION = '2026.11.26.310';
 function checkForUpdate(){
   fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
     .then(function(r){ return r.json(); })
