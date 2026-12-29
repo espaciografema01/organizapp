@@ -1863,7 +1863,7 @@ function accountSwitchGuard(user){
 // Regla de oro: nunca se pierde nada. Al iniciar sesión, si la nube cambió desde la última vez que ESTE
 // dispositivo sincronizó, se FUSIONAN ambos lados (listas por id, mapas por clave, contadores = el mayor);
 // si no cambió, lo local manda y se sube. Los ajustes solo se toman de la nube si aquí siguen en su valor por defecto.
-var EXTRA_LISTS_BY_ID = ['categories','projects','templates'];
+var EXTRA_LISTS_BY_ID = ['categories','projects','templates','looseQuotes'];
 var EXTRA_LISTS_UNION = ['achievements','themesUsed'];
 var EXTRA_MAPS = ['colPrefs','dailyHistory','xpHistory','vacaciones','weekSchedule','weeklyMessages','timerSessions','visitHistory','periodResetUsed'];
 var EXTRA_COUNTERS = ['bajaUsedCount','vacacionesUsedCount','hiperfocoUsedCount','resetUsedCount'];
@@ -2836,6 +2836,7 @@ function loadState(){
     try{var rg=localStorage.getItem('og6-registries');if(rg)S.registries=JSON.parse(rg)||[];}catch(e){}
     try{var ttp=localStorage.getItem('og6-timertemplates');if(ttp)S.timerTemplates=JSON.parse(ttp)||[];}catch(e){}
     try{var col=localStorage.getItem('og6-collection');if(col)S.collection=JSON.parse(col)||[];}catch(e){}
+    try{var _lq=localStorage.getItem('og6-loosequotes');if(_lq)S.looseQuotes=JSON.parse(_lq)||[];}catch(e){}
     try{var _cs=localStorage.getItem('og6-colsheet');if(_cs)S.colSheet=JSON.parse(_cs)||{};}catch(e){}
     try{var _cp=localStorage.getItem('og6-colprefs');if(_cp){S.colPrefs=JSON.parse(_cp)||{};colPrefsUnpack();}}catch(e){}
     try{var ab2=localStorage.getItem('og6-actbests');if(ab2)S.actBests=JSON.parse(ab2)||{};}catch(e){}
@@ -3145,7 +3146,7 @@ function _saveStateNow(){
     _lsSet('og6-medals',JSON.stringify(S.medals||[]));
     _lsSet('og6-registries',JSON.stringify(S.registries||[]));
     _lsSet('og6-timertemplates',JSON.stringify(S.timerTemplates||[]));
-    _lsSet('og6-collection',JSON.stringify(S.collection||[])); _lsSet('og6-colsheet',JSON.stringify(S.colSheet||{})); _lsSet('og6-colprefs',JSON.stringify(S.colPrefs||{}));
+    _lsSet('og6-collection',JSON.stringify(S.collection||[])); _lsSet('og6-colsheet',JSON.stringify(S.colSheet||{})); _lsSet('og6-colprefs',JSON.stringify(S.colPrefs||{})); _lsSet('og6-loosequotes',JSON.stringify(S.looseQuotes||[]));
     _lsSet('og6-activities',JSON.stringify(S.activities||[]));
     _lsSet('og6-challenges',JSON.stringify(S.challenges||[]));
     _lsSet('og6-sklog',JSON.stringify(S.skLog||[]));
@@ -11964,6 +11965,10 @@ function colListLayout(list,G){
   var row = function(it){ return '<div onclick="openColItem(\''+it.id+'\')" style="display:flex;justify-content:space-between;gap:10px;align-items:center;padding:11px 2px;border-top:1px solid var(--line-soft);font-size:14px;color:var(--ink);cursor:pointer;"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;">'+esc(it.title)+'</span><span style="font-size:12px;color:var(--muted);flex-shrink:0;">'+(it.rating?colRateShowHTML(it.rating):esc(it.author||''))+'</span></div>'; };
   return (cur.length?lab('En curso',cur.length)+cur.map(card).join(''):'')+(pen.length?lab('Pendiente',pen.length)+pen.map(row).join(''):'')+(fin.length?lab('Terminados',fin.length)+fin.map(row).join(''):'');
 }
+function colCitaBarHTML(){
+  var n = looseLive().length;
+  return '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;"><button type="button" class="cbtn" style="flex:1;font-size:13px;" onclick="citaFotoOpen(\'\')">'+ico('camera',16,1.8)+' Cita desde foto</button>'+(n?'<button type="button" class="cbtn" style="flex:1;font-size:13px;" onclick="citaTrayOpen()">Sin libro ('+n+')</button>':'')+'</div>';
+}
 function colDraw(){
   var ov = document.getElementById('col-view'); if(!ov) return;
   var all = colLive(), en = colEnabled(); if(!en.some(function(g){return g[2].indexOf(COL.type)>=0;})) COL.type = en[0][2][0];
@@ -11984,7 +11989,7 @@ function colDraw(){
     var _subs = G[0]==='cine' ? COL_CINE : (G[0]==='lectura' ? COL_SUBS : (G[0]==='escritura' ? COL_ESC : null)), _allG = all.filter(function(x){return G[2].indexOf(x.type)>=0;});
     var _subBar = (_subs && _allG.length) ? '<div style="display:flex;gap:6px;overflow-x:auto;margin-bottom:12px;">'+[['','Todo']].concat(_subs.filter(function(q){ return _allG.some(function(x){ return (G[0]==='cine'?colCineSub(x):(x.sub||(G[0]==='escritura'?'poema':'libro')))===q[0]; }); })).map(function(q){ var on=(COL.sub||'')===q[0]; return '<button onclick="COL.sub=\''+q[0]+'\';colDraw()" style="flex-shrink:0;padding:6px 12px;border-radius:6px;font-size:12px;font-weight:'+(on?800:600)+';cursor:pointer;font-family:Inter,sans-serif;border:1.5px solid '+(on?'var(--accent)':'var(--line)')+';background:'+(on?'var(--accent-bg)':'transparent')+';color:'+(on?'var(--accent-text)':'var(--ink-soft)')+';">'+q[1]+'</button>'; }).join('')+'</div>' : '';
     var _lbar = (laterN||COL.later) ? '<div style="display:flex;gap:6px;margin-bottom:12px;">'+[[false,'Mi lista'],[true,'Próximo ('+laterN+')']].map(function(v){ var on=(!!COL.later)===v[0]; return '<button onclick="COL.later='+v[0]+';colDraw()" style="flex:1;height:34px;border-radius:6px;font-size:13px;font-weight:'+(on?800:600)+';cursor:pointer;font-family:Inter,sans-serif;border:1.5px solid '+(on?'var(--accent)':'var(--line)')+';background:'+(on?'var(--accent-bg)':'transparent')+';color:'+(on?'var(--accent-text)':'var(--ink-soft)')+';">'+v[1]+'</button>'; }).join('')+'</div>' : '';
-    body = (COL.edit?'':colGoalBarHTML(G)) + _lbar + _subBar + colTagBarHTML(all,G) + (COL.edit||list.length<2?'':colLayoutBar()) + (COL.edit ? colEditHTML(list) : colListLayout(list,G) || '<div style="font-size:13px;color:var(--muted);text-align:center;padding:22px 0;line-height:1.6;">Aún no hay nada aquí.</div>')+
+    body = (COL.edit||G[0]!=='lectura'?'':colCitaBarHTML()) + (COL.edit?'':colGoalBarHTML(G)) + _lbar + _subBar + colTagBarHTML(all,G) + (COL.edit||list.length<2?'':colLayoutBar()) + (COL.edit ? colEditHTML(list) : colListLayout(list,G) || '<div style="font-size:13px;color:var(--muted);text-align:center;padding:22px 0;line-height:1.6;">Aún no hay nada aquí.</div>')+
     (COL.edit?'<button class="sbtn" style="width:100%;margin-top:6px;" onclick="COL.edit=false;colDraw()">Listo</button>':'<div style="display:flex;gap:8px;margin-top:6px;"><button class="sbtn" style="flex:1;" onclick="openColItem(null)">+ Agregar</button>'+(G[0]==='lectura'||G[0]==='cine'?'<button class="cbtn" style="flex:1;" onclick="openColBulk()">Agregar varias</button>':'')+(list.length?'<button class="cbtn" style="flex:1;" onclick="COL.edit=true;colDraw()">Editar lista</button>':'')+'</div>')+(!COL.edit&&G[0]==='lectura'&&list.length?'<div style="display:flex;gap:8px;margin-top:8px;"><button class="cbtn" style="flex:1;font-size:13px;" onclick="colApaPickOpen()">Descargar citas y referencias…</button><button class="cbtn" style="flex:1;font-size:13px;" onclick="colApaCopyAll()">Copiar referencias APA</button></div>':'');
   }
   brPutSheet(ov, '<div class="sheet"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span class="serif" style="font-weight:700;font-size:19px;">Colección</span><span style="display:flex;align-items:center;gap:2px;"><button aria-label="Ajustes de la colección" onclick="openColSettings()" style="background:none;border:none;color:var(--muted);cursor:pointer;padding:6px;display:flex;">'+ico('gear',20,1.8)+'</button><button aria-label="Cerrar" onclick="removeOverlay(\'col-view\')" style="background:none;border:none;font-size:24px;color:var(--muted);cursor:pointer;line-height:1;">×</button></span></div>'+tabs+seg+body+'</div>');
@@ -12720,7 +12725,7 @@ function colSheetSave(more){
   if(has('pages') && +d.pagesRead>0){ it.pagesRead = Math.round(+d.pagesRead); if(it.pages && it.pagesRead>=+it.pages) d.done = true; }
   it.later = false;
   if(has('rating') && d.rating) it.rating = d.rating;
-  if(has('quote') && (d.quote||'').trim()){ (it.quotes = it.quotes||[]).push({id:uid(), text:d.quote.trim().slice(0,600), page:(d.qpage||'').trim(), date:todayStr()}); }
+  if(has('quote') && (d.quote||'').trim()){ (it.quotes = it.quotes||[]).push({id:uid(), text:d.quote.trim().slice(0,2000), page:(d.qpage||'').trim(), date:todayStr()}); }
   if(has('note') && (d.note||'').trim()) it.note = ((it.note?it.note+'\n':'')+d.note.trim()).slice(-1500);
   if((it.type==='pelicula'||it.type==='serie') || d.done && has('done') || (d.done && it.pages && it.pagesRead>=+it.pages)){ it.status='listo'; if(!it.end) it.end=todayStr(); if(it.pages && !it.pagesRead) it.pagesRead = it.pages; }
   else if(it.status==='pend'){ it.status='curso'; if(!it.start) it.start=todayStr(); }
@@ -13196,7 +13201,7 @@ function colApaOpen(){
 }
 function colApaClose(){ removeOverlay('ci-apa'); if(CI && CI.mode==='ficha') colSave(true); try{ colItemDraw(); }catch(_){} }
 function colApaCopy(){ var t = colApaText(CI.d); try{ navigator.clipboard.writeText(t).then(function(){ toast('Referencia copiada'); },function(){ toast('No se pudo copiar'); }); }catch(e){ toast('No se pudo copiar'); } }
-function colApaInTextCopy(qid){ var q = (CI.d.quotes||[]).find(function(x){return x.id===qid;}); if(!q) return; var t = '«'+q.text.replace(/\*/g,'')+'» '+colApaInText(CI.d, q.page); try{ navigator.clipboard.writeText(t).then(function(){ toast('Cita copiada'); }); }catch(e){} }
+function colApaInTextCopy(qid){ var q = (CI.d.quotes||[]).find(function(x){return x.id===qid;}); if(!q) return; var t = '«'+colPlain(q.text)+'» '+colApaInText(CI.d, q.page); try{ navigator.clipboard.writeText(t).then(function(){ toast('Cita copiada'); }); }catch(e){} }
 // ── Archivo Word con las citas y las referencias ──
 function colApaXml(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function colApaDocx(items, mode){
@@ -13211,7 +13216,7 @@ function colApaDocx(items, mode){
     body.push(head('Citas',2));
     withQ.forEach(function(it){
       body.push(para(runs(colApaSegs(it)), '<w:keepNext/><w:ind w:left="720" w:hanging="720"/><w:spacing w:before="200" w:after="80"/>'));
-      (it.quotes||[]).forEach(function(q){ body.push(para('<w:r><w:t xml:space="preserve">«'+colApaXml(q.text.replace(/\*/g,''))+'» '+colApaXml(colApaInText(it,q.page))+'</w:t></w:r>', '<w:ind w:left="720"/><w:spacing w:after="100"/>')); });
+      (it.quotes||[]).forEach(function(q){ body.push(para('<w:r><w:t xml:space="preserve">«'+colApaXml(colPlain(q.text))+'» '+colApaXml(colApaInText(it,q.page))+'</w:t></w:r>', '<w:ind w:left="720"/><w:spacing w:after="100"/>')); });
     });
   }
   if(mode!=='quotes'){ body.push(head('Referencias',2));
@@ -13271,7 +13276,7 @@ function colApaPickAll(on){ window._apaSel = {}; document.querySelectorAll('#apa
 function colApaPlain(list, mode){
   var sorted = list.slice().sort(function(a,b){ return colApaText(a).localeCompare(colApaText(b),'es'); }), out = [];
   if(mode==='refs') return sorted.map(colApaText).join('\n\n');
-  sorted.forEach(function(it){ var qs = it.quotes||[]; if(!qs.length) return; out.push(colApaText(it)+'\n'+qs.map(function(q){ return '«'+String(q.text||'').replace(/\*/g,'')+'» '+colApaInText(it,q.page); }).join('\n')); });
+  sorted.forEach(function(it){ var qs = it.quotes||[]; if(!qs.length) return; out.push(colApaText(it)+'\n'+qs.map(function(q){ return '«'+colPlain(q.text)+'» '+colApaInText(it,q.page); }).join('\n')); });
   var t = out.join('\n\n'); if(mode==='both') t += (t?'\n\nReferencias\n\n':'')+sorted.map(colApaText).join('\n\n'); return t;
 }
 function colApaPickGo(copy){
@@ -13284,11 +13289,11 @@ function colApaCopyAll(){
   var list = colLive().filter(function(x){ return x.type==='libro'; }).sort(function(a,b){ return colApaText(a).localeCompare(colApaText(b),'es'); });
   var t = list.map(colApaText).join('\n\n'); try{ navigator.clipboard.writeText(t).then(function(){ toast('Referencias copiadas'); }); }catch(e){ toast('No se pudo copiar'); }
 }
-function colQW(d){ return colIsEsc(d||(CI&&CI.d)) ? {s:'texto', p:'Textos', max:4000, rows:14, ph:'Escribe tu texto… cada Enter es un salto de línea'} : {s:'cita', p:'Citas', max:600, rows:9, ph:'Escribe o pega la cita…'}; }
+function colQW(d){ return colIsEsc(d||(CI&&CI.d)) ? {s:'texto', p:'Textos', max:4000, rows:14, ph:'Escribe tu texto… cada Enter es un salto de línea'} : {s:'cita', p:'Citas', max:2000, rows:9, ph:'Escribe o pega la cita…'}; }
 function colQuotesHTML(){
   var qs = (CI.d.quotes||[]), esc_ = colIsEsc(CI.d);
   if(!qs.length) return '<div style="font-size:12px;color:var(--muted);line-height:1.5;">'+(esc_?'Escribe aquí tus poemas, cuentos o fragmentos. Cada texto se puede convertir en una publicación o en stories.':'Guarda aquí las frases que te marcaron. Cada cita se puede convertir en una tarjeta para compartir.')+'</div>';
-  return qs.map(function(q){ return '<div style="background:var(--bg);border-radius:8px;padding:10px 12px;margin-bottom:6px;"><div onclick="colQuoteOpen(\''+q.id+'\')" style="font-family:Georgia,serif;font-size:14px;line-height:1.5;color:var(--ink);cursor:pointer;white-space:pre-line;'+(esc_?'max-height:9.5em;overflow:hidden;':'')+'">'+(esc_?esc(q.text):'«'+esc(q.text)+'»')+'</div><div style="display:flex;align-items:center;gap:10px;margin-top:6px;font-size:12px;color:var(--muted);"><span style="flex:1;">'+(q.page?(esc_?esc(q.page):'pág. '+esc(q.page)):'')+(esc_?(q.page?' · ':'')+colWordsLbl(colWords(q.text)):'')+'</span><button onclick="openColPost(\''+q.id+'\')" style="background:none;border:none;color:var(--accent-text);font-weight:700;font-size:12px;cursor:pointer;">Publicar</button><button onclick="colDelQuote(\''+q.id+'\')" style="background:none;border:none;color:var(--muted);font-size:12px;cursor:pointer;">Quitar</button></div></div>'; }).join('');
+  return qs.map(function(q){ return '<div style="background:var(--bg);border-radius:8px;padding:10px 12px;margin-bottom:6px;"><div onclick="colQuoteOpen(\''+q.id+'\')" style="font-family:Georgia,serif;font-size:14px;line-height:1.5;color:var(--ink);cursor:pointer;white-space:pre-line;'+((esc_||q.text.length>600)?'max-height:9.5em;overflow:hidden;':'')+'">'+(esc_?colFmtHTML(q.text):'«'+colFmtHTML(q.text)+'»')+'</div><div style="display:flex;align-items:center;gap:10px;margin-top:6px;font-size:12px;color:var(--muted);"><span style="flex:1;">'+(q.page?(esc_?esc(q.page):'pág. '+esc(q.page)):'')+(esc_?(q.page?' · ':'')+colWordsLbl(colWords(q.text)):'')+'</span><button onclick="openColPost(\''+q.id+'\')" style="background:none;border:none;color:var(--accent-text);font-weight:700;font-size:12px;cursor:pointer;">Publicar</button><button onclick="colDelQuote(\''+q.id+'\')" style="background:none;border:none;color:var(--muted);font-size:12px;cursor:pointer;">Quitar</button></div></div>'; }).join('');
 }
 function colAddQuote(){
   var t = (document.getElementById('ci-q').value||'').trim(), pg = (document.getElementById('ci-qp').value||'').trim();
@@ -13306,24 +13311,688 @@ function ocrPlugin(){
     if(typeof C.registerPlugin==='function' && (typeof C.isPluginAvailable!=='function' || C.isPluginAvailable('GramificaOcr'))) return C.registerPlugin('GramificaOcr');
   }catch(e){} return null;
 }
-function colOcrOpen(){
+// ── Citas con foto: varias fotos de una vez, revisión por cita, libro de cada una (o «sin libro») ──
+var QUOTE_MAX = 2000;
+var CF = null; // sesión en curso: {q:[citas], photos:[miniaturas], files:[por marcar], i, preset, chain}
+function cfNew(preset){ return {q:[], photos:[], files:[], i:0, preset:preset||'', chain:Promise.resolve()}; }
+function colOcrOpen(){ citaFotoOpen((typeof CI!=='undefined' && CI && CI.d) ? (CI.id||'__ci') : ''); }
+function cfOverlay(id, z, tapClose){
+  var ov = document.getElementById(id);
+  if(ov && ov.classList.contains('closing')){ ov.remove(); ov = null; }
+  if(!ov){ ov = document.createElement('div'); ov.className = 'overlay'; ov.id = id; ov.style.zIndex = z; if(tapClose) ov.addEventListener('click', function(e){ if(e.target===ov) removeOverlay(id); }); document.body.appendChild(ov); }
+  return ov;
+}
+function cfDraftGet(){ try{ var d = JSON.parse(localStorage.getItem('og6-ocrdraft')||'null'); return d && d.q && d.q.length ? d : null; }catch(e){ return null; } }
+function cfDraftClear(){ clearTimeout(window._cfDT); try{ localStorage.removeItem('og6-ocrdraft'); }catch(e){} }
+function cfDraftSave(){
+  clearTimeout(window._cfDT); if(!CF) return;
+  var q = CF.q.filter(function(o){ return String(o.txt||'').trim(); }).map(function(o){ return {txt:o.txt, pg:o.pg, book:o.book==='__ci'?'':o.book}; });
+  try{ if(q.length) localStorage.setItem('og6-ocrdraft', JSON.stringify({q:q})); else localStorage.removeItem('og6-ocrdraft'); }catch(e){}
+}
+function cfDraftLater(){ clearTimeout(window._cfDT); window._cfDT = setTimeout(cfDraftSave, 700); }
+function citaFotoOpen(preset, more){
+  window._cfPreset = preset||'';
+  var ov = cfOverlay('cita-foto', 720, true), d = (more || (CF && document.getElementById('ocr-res'))) ? null : cfDraftGet(), n = more ? 0 : looseLive().length;
+  var row = function(t, sub, fn, extra){ return '<div style="display:flex;align-items:center;gap:10px;border-top:1px solid var(--line-soft);min-height:58px;"><div onclick="'+fn+'" style="flex:1;min-width:0;cursor:pointer;padding:10px 0;"><div style="font-size:14px;font-weight:700;color:var(--ink);">'+t+'</div><div style="font-size:12px;color:var(--muted);margin-top:2px;">'+sub+'</div></div>'+(extra||'')+'</div>'; };
+  brPutSheet(ov, '<div class="sheet"><div style="display:flex;justify-content:space-between;align-items:center;"><span class="serif" style="font-weight:700;font-size:20px;">'+(more?'Agregar otra foto':'Cita desde foto')+'</span><button aria-label="Cerrar" onclick="removeOverlay(\'cita-foto\')" style="background:none;border:none;font-size:24px;color:var(--muted);cursor:pointer;line-height:1;">×</button></div>'+
+    '<div style="font-size:13px;color:var(--muted);line-height:1.5;margin:4px 0 14px;">Elige una o varias fotos. Después marcas el texto, lo revisas e indicas el libro de cada cita.</div>'+
+    (!more && cfShared().length ? '<button type="button" class="sbtn" style="width:100%;" onclick="cfSharedStart()">Leer '+(cfShared().length===1?'la foto compartida':'las '+cfShared().length+' fotos compartidas')+'</button><button type="button" class="st-link" style="display:block;margin:8px auto 12px;" onclick="cfSharedDrop()">Descartarlas</button>' : '')+
+    '<button type="button" class="'+(!more && cfShared().length?'cbtn':'sbtn')+'" style="width:100%;" onclick="cfPickFiles(false,'+(more?1:0)+')">Elegir fotos</button>'+
+    '<button type="button" class="cbtn" style="width:100%;margin-top:8px;" onclick="cfPickFiles(true,'+(more?1:0)+')">'+ico('camera',16,1.8)+' Tomar una foto</button>'+
+    '<div style="margin-top:14px;">'+
+    (d ? row('Borrador sin guardar', d.q.length+(d.q.length===1?' cita':' citas')+' · tocar para continuar', 'cfDraftResume()', '<button type="button" onclick="cfDraftDrop()" style="background:none;border:none;color:var(--muted);font-size:12.5px;cursor:pointer;font-family:Inter,sans-serif;padding:8px 0 8px 8px;">Descartar</button>') : '')+
+    (n ? row('Citas sin libro', n+(n===1?' cita por asignar':' citas por asignar'), "removeOverlay('cita-foto');citaTrayOpen()", '<span style="color:var(--muted);">›</span>') : '')+
+    '</div></div>');
+}
+function cfDraftDrop(){
+  var d = cfDraftGet(); cfDraftClear(); citaFotoOpen(window._cfPreset);
+  if(d) toastUndo('Borrador descartado', function(){ try{ localStorage.setItem('og6-ocrdraft', JSON.stringify(d)); }catch(e){} if(document.getElementById('cita-foto')) citaFotoOpen(window._cfPreset); });
+}
+function cfFromDraft(x){ return {id:uid(), url:'', ph:0, raw:'', txt:x.txt||'', pg:x.pg||'', book:x.book||'', wait:false, edited:true}; }
+function cfDraftResume(){
+  var d = cfDraftGet(); if(!d) return; CF = cfNew(window._cfPreset);
+  CF.q = d.q.map(cfFromDraft);
+  removeOverlay('cita-foto'); cfReviewOpen();
+}
+function cfPickFiles(camera, more){
   var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
-  inp.onchange = function(){ var f = inp.files && inp.files[0]; if(!f) return; var im = new Image(); im.onload = function(){ ocrCropOpen(im); }; im.onerror = function(){ toast('No se pudo abrir la imagen'); }; im.src = URL.createObjectURL(f); };
+  if(camera) inp.setAttribute('capture','environment'); else inp.multiple = true;
+  inp.onchange = function(){
+    var fs = [].slice.call(inp.files||[]); if(!fs.length) return;
+    fs.sort(function(a,b){ return (a.lastModified||0)-(b.lastModified||0); }); // orden en que se tomaron
+    if(!more || !CF){ CF = cfNew(window._cfPreset); var d = cfDraftGet(); if(d){ CF.prev = d.q.map(cfFromDraft); toast('Tu borrador se suma a esta revisión'); } }
+    removeOverlay('cita-foto'); CF.files = fs; CF.i = 0; cfNextPhoto();
+  };
   inp.click();
 }
+// Se reduce la foto una sola vez: arrastrar el recuadro queda fluido y el texto se sigue leyendo bien.
+function cfShrink(im){
+  var m = Math.min(1, 2200/Math.max(im.width, im.height)), cv = document.createElement('canvas');
+  cv.width = Math.round(im.width*m); cv.height = Math.round(im.height*m); cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); return cv;
+}
+function cfThumb(im){
+  var cv = document.createElement('canvas'), m = 140/Math.max(im.width, im.height); cv.width = Math.max(1,Math.round(im.width*m)); cv.height = Math.max(1,Math.round(im.height*m));
+  cv.getContext('2d').drawImage(im, 0, 0, cv.width, cv.height); return cv.toDataURL('image/jpeg', .7);
+}
+function cfNextPhoto(){
+  if(!CF) return;
+  if(CF.i>=CF.files.length){ CF.files = []; CF.i = 0; OCR = null; removeOverlay('ocr-crop'); if(CF.q.length) cfReviewOpen(); else CF = null; return; }
+  var C = CF, f = CF.files[CF.i];
+  cfLoadPhoto(f).then(function(cv){ if(CF===C) ocrCropOpen(cv); }, function(){ toast('No se pudo abrir una de las fotos'); if(CF===C){ CF.i++; cfNextPhoto(); } });
+}
+function cfSkipPhoto(){ if(!CF) return; cfDone(CF.files[CF.i]); CF.i++; cfNextPhoto(); }
+function cfCropCancel(){
+  if(!CF){ removeOverlay('ocr-crop'); return; }
+  CF.files = []; CF.i = 0; OCR = null; removeOverlay('ocr-crop'); if(CF.q.length) cfReviewOpen(); else CF = null;
+}
+function cfDefaultBook(){ var b = cfBooks().find(function(x){ return x.type==='libro' && x.status==='curso'; }); return b ? b.id : ''; }
+function cfStartBook(){ return CF.preset || (CF.q.length ? CF.q[CF.q.length-1].book : cfDefaultBook()); }
+function ocrRead(){
+  if(!OCR || !CF) return; var rs = (OCR.ps||[]).concat([OCR.r]), urls = rs.map(ocrCropUrl).filter(Boolean);
+  if(!urls.length){ toast('Marca primero el texto'); return; }
+  CF.photos.push(cfThumb(OCR.im)); var ph = CF.photos.length;
+  var made = urls.map(function(url){ var o = {id:uid(), url:url, ph:ph, raw:'', txt:'', pg:'', book:cfStartBook(), wait:true, edited:false}; CF.q.push(o); cfReadOne(CF, o); return o; });
+  // la foto completa, para buscar el número de página en el margen
+  var m = Math.min(1, 1800/Math.max(OCR.im.width, OCR.im.height)), c = document.createElement('canvas'); c.width = Math.round(OCR.im.width*m); c.height = Math.round(OCR.im.height*m); c.getContext('2d').drawImage(OCR.im, 0, 0, c.width, c.height);
+  cfPageRead(CF, c.toDataURL('image/jpeg', .88), made);
+  cfDone(CF.files[CF.i]); CF.i++; cfNextPhoto();
+}
+// Lee en segundo plano, una foto tras otra, mientras se siguen marcando las demás.
+function cfReadOne(C, o){
+  var online = !fotosPlugin() && !ocrPlugin();
+  C.chain = C.chain.then(function(){
+    var ready = o.load ? o.load() : Promise.resolve(o.url);
+    return ready.then(function(url){
+      o.url = url; o.load = null;
+      return cfReadImage(url).then(function(res){
+        return cfImg(url).then(function(im){
+          var book = o.book && o.book!=='__ci' ? colItem(o.book) : null;
+          if(o.whole && !o.pg){ var n = cfPageFind(cfLinesOf(res), book); if(n){ o.pg = n; o.pgAuto = true; } }
+          var keep = o.txt; cfCompose(o, res, im, book); o.fail = !o.raw.trim();
+          o.txt = o.edited ? keep : ocrClean(o.raw, true); if(o.edited){ o.notes = []; o.doubts = []; }
+          o.url = cfBlobUrl(url);
+        });
+      }, function(){ o.fail = true; o.net = online; });
+    }, function(){ o.fail = true; }).then(function(){ o.wait = false; if(CF===C) cfCardFill(o); });
+  });
+}
+function cfBooks(){
+  var rk = function(x){ return (x.type==='libro'?0:3) + (x.status==='curso'?0:(x.status==='pend'?2:1)); };
+  return colLive().filter(function(x){ return x.type!=='escrito'; }).sort(function(a,b){ return rk(a)-rk(b) || (b.updatedAt||0)-(a.updatedAt||0); });
+}
+function cfBookInfo(id){
+  if(id==='__ci') return {t:(CI&&CI.d&&CI.d.title)||'Este título', s:'El de esta ficha', it:CI&&CI.d};
+  var it = id ? colItem(id) : null;
+  if(!it) return {t:'Sin libro', s:'Quedará en «Citas sin libro»', it:null};
+  return {t:it.title, s:(CF&&CF.preset===id) ? 'El de esta ficha' : (it.status==='curso' ? (it.type==='libro'?'El que estás leyendo':'En curso') : (it.author||colSubLabel(it)||'')), it:it};
+}
+function cfCoverHTML(it){
+  if(it && it.cover) return '<img src="'+it.cover+'" alt="" style="width:28px;height:40px;border-radius:3px;object-fit:cover;flex-shrink:0;"/>';
+  return '<span style="width:28px;height:40px;border-radius:3px;flex-shrink:0;'+(it?'background:#8c3b34;':'border:1.5px dashed #6b5d57;box-sizing:border-box;')+'"></span>';
+}
+function cfBookRowHTML(o){
+  var b = cfBookInfo(o.book);
+  return cfCoverHTML(b.it)+'<span style="flex:1;min-width:0;"><span style="display:block;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+esc(b.t)+'</span><span style="display:block;font-size:12px;color:#a8978c;">'+esc(b.s)+'</span></span><span style="font-size:13px;font-weight:700;text-decoration:underline;flex-shrink:0;">Cambiar</span>';
+}
+var CF_LNK = 'background:none;border:none;color:#d8c8b8;font-size:13px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;padding:8px 0;';
+function cfFind(id){ return CF ? CF.q.find(function(o){ return o.id===id; }) : null; }
+function cfStatusTxt(o){ return o.wait ? 'Leyendo la foto…' : (o.fail ? (o.net ? 'Sin conexión para el lector. Escribe la cita mirando la foto.' : 'No se reconoció texto. Escríbela mirando la foto.') : ''); }
+function cfToolsHTML(o){
+  var h = '';
+  if(/\n/.test(o.txt||'')) h += '<button type="button" onclick="cfLines(\''+o.id+'\',true)" style="'+CF_LNK+'">Unir líneas</button>';
+  else if(!o.edited && /\n/.test(String(o.raw||'').trim()) && ocrClean(o.raw,false)!==o.txt) h += '<button type="button" onclick="cfLines(\''+o.id+'\',false)" style="'+CF_LNK+'">Respetar saltos de línea</button>';
+  return h;
+}
+function cfCardHTML(o, i){
+  return '<div id="cf-j-'+o.id+'">'+cfJoinHTML(i)+'</div>'+
+    '<div id="cf-c-'+o.id+'" data-ph="'+o.ph+'" style="margin-top:'+(i?6:4)+'px;">'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;"><span style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#a8978c;">Cita '+(i+1)+(o.ph?' · foto '+o.ph+(o.ph2&&o.ph2!==o.ph?' y '+o.ph2:''):'')+'</span><span style="display:flex;gap:16px;">'+(i?'<button type="button" onclick="cfUp(\''+o.id+'\')" style="'+CF_LNK+'color:#a8978c;">Subir</button>':'')+'<button type="button" onclick="cfDrop(\''+o.id+'\')" style="'+CF_LNK+'color:#a8978c;">Quitar</button></span></div>'+
+    '<div id="cf-im-'+o.id+'">'+cfImgsHTML(o)+'</div>'+
+    '<div id="cf-s-'+o.id+'" style="font-size:12px;color:#a8978c;margin:0 0 6px;'+(cfStatusTxt(o)?'':'display:none;')+'">'+cfStatusTxt(o)+'</div>'+
+    '<textarea id="cf-t-'+o.id+'" rows="4" maxlength="'+(QUOTE_MAX*2)+'" aria-label="Texto de la cita '+(i+1)+'" placeholder="Texto de la cita" oninput="cfTxt(\''+o.id+'\',this)" style="width:100%;box-sizing:border-box;border:1.5px solid #5a504b;border-radius:8px;background:#2b2523;color:#f4e8d8;padding:12px;font-family:Georgia,serif;font-size:16px;line-height:1.55;margin:0;resize:none;overflow:hidden;text-align:left;hyphens:manual;-webkit-hyphens:manual;">'+esc(o.txt)+'</textarea>'+
+    '<div id="cf-n-'+o.id+'" style="font-size:12px;margin-top:4px;'+cfCountStyle(o)+'">'+cfCountTxt(o)+'</div>'+
+    '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;"><button type="button" onclick="cfFmtCard(\''+o.id+'\')" style="'+CF_LNK+'">Cursivas y negritas</button><span id="cf-l-'+o.id+'">'+cfToolsHTML(o)+'</span></div>'+
+    '<div id="cf-o-'+o.id+'">'+cfNotesHTML(o)+'</div>'+
+    '<div style="display:flex;align-items:center;gap:10px;margin-top:8px;"><label style="display:flex;align-items:center;gap:8px;font-size:13px;color:#a8978c;">Página <input id="cf-p-'+o.id+'" maxlength="10" inputmode="numeric" value="'+esc(o.pg||'')+'" placeholder="—" oninput="cfPg(\''+o.id+'\',this.value)" style="width:76px;box-sizing:border-box;border:1.5px solid #5a504b;border-radius:6px;background:#2b2523;color:#f4e8d8;padding:8px 10px;font-size:14px;margin:0;"/></label><span id="cf-pa-'+o.id+'" style="font-size:12px;color:#a8978c;">'+(o.pgAuto?'leída de la foto':'')+'</span></div>'+
+    (o.undo ? '<button type="button" onclick="cfUnjoin(\''+o.id+'\')" style="'+CF_LNK+'">Deshacer la unión</button>' : '')+
+    '<button type="button" id="cf-b-'+o.id+'" onclick="cfBookTap(\''+o.id+'\')" style="display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:8px 10px;border:1px solid #3d3431;border-radius:8px;background:none;color:#f4e8d8;text-align:left;cursor:pointer;font-family:Inter,sans-serif;">'+cfBookRowHTML(o)+'</button></div>';
+}
+function cfImgsHTML(o){ return [o.url, o.url2].filter(Boolean).map(function(u){ return '<div onclick="cfZoom(this)" style="background:#e9dfcc;border-radius:4px;padding:4px;margin-bottom:6px;cursor:zoom-in;"><img src="'+u+'" loading="lazy" alt="Recorte de la foto" style="display:block;max-width:100%;max-height:110px;margin:0 auto;"/></div>'; }).join(''); }
+function cfCountTxt(o){ var l = (o.txt||'').trim().length; return l>QUOTE_MAX ? l+' caracteres. El máximo es '+QUOTE_MAX+': sepárala en dos citas.' : (l>600 ? 'Cita larga: al publicar se reparte en varias láminas.' : ''); }
+function cfCountStyle(o){ var l = (o.txt||'').trim().length; return l>QUOTE_MAX ? 'color:#e8907f;' : (l>600 ? 'color:#a8978c;' : 'display:none;'); }
+function cfReviewOpen(){ var add = CF && CF.prev; if(add){ CF.q = add.concat(CF.q); CF.prev = null; } cfOverlay('ocr-res', 710, false); cfReviewDraw(); if(add) cfDraftLater(); }
+function cfGrow(t){ var sc = document.getElementById('cf-scroll'), y = sc ? sc.scrollTop : 0; t.style.height = 'auto'; t.style.height = (t.scrollHeight+3)+'px'; if(sc) sc.scrollTop = y; }
+function cfReviewDraw(){
+  var ov = document.getElementById('ocr-res'); if(!ov || !CF) return;
+  var old = document.getElementById('cf-scroll'), y = old ? old.scrollTop : 0;
+  var thumbs = CF.photos.map(function(u,i){ return '<button type="button" aria-label="Ir a la foto '+(i+1)+'" onclick="cfGoPhoto('+(i+1)+')" style="width:54px;height:70px;padding:0;border:1.5px solid #5a504b;border-radius:6px;overflow:hidden;flex-shrink:0;background:none;cursor:pointer;">'+(u?'<img src="'+u+'" alt="" style="width:100%;height:100%;object-fit:cover;display:block;"/>':'<span style="color:#a8978c;font-size:13px;">'+(i+1)+'</span>')+'</button>'; }).join('')+
+    '<button type="button" aria-label="Agregar foto" onclick="citaFotoOpen(CF.preset,true)" style="width:54px;height:70px;border:1.5px dashed #8a7a73;border-radius:6px;background:none;color:#a8978c;font-size:22px;flex-shrink:0;cursor:pointer;">+</button>';
+  var html = '<div class="sheet" style="height:100%;max-height:100%;max-width:480px;border-radius:0;background:#1d1a19;color:#f4e8d8;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);display:flex;flex-direction:column;overflow:hidden;">'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;padding:12px 18px 6px;flex-shrink:0;"><span class="serif" style="font-weight:700;font-size:21px;">'+(CF.q.length===1?'Revisar la cita':'Revisar '+CF.q.length+' citas')+'</span><button aria-label="Cerrar" onclick="removeOverlay(\'ocr-res\')" style="background:none;border:none;font-size:26px;color:#f4e8d8;cursor:pointer;line-height:1;">×</button></div>'+
+    '<div id="cf-scroll" style="flex:1;min-height:0;overflow-y:auto;padding:0 18px 20px;"><div style="display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px;">'+thumbs+'</div>'+
+    CF.q.map(cfCardHTML).join('')+'</div>'+
+    '<div id="cf-bar" style="padding:10px 18px 12px;background:#2b2523;flex-shrink:0;">'+cfBarHTML()+'</div></div>';
+  ov.innerHTML = html;
+  var sc = document.getElementById('cf-scroll');
+  [].forEach.call(sc.querySelectorAll('textarea'), function(t){ t.style.height = 'auto'; t.style.height = (t.scrollHeight+3)+'px'; });
+  sc.scrollTop = y;
+}
+function cfBarHTML(){
+  var n = CF.q.length, allLoose = CF.q.every(function(o){ return !o.book; });
+  return '<button type="button" onclick="cfSave(false)" style="width:100%;border:none;border-radius:6px;background:#f4e8d8;color:#2b1512;padding:14px;font-size:15px;font-weight:800;cursor:pointer;font-family:Inter,sans-serif;">Guardar '+(n===1?'cita':n+' citas')+(allLoose?' sin libro':'')+'</button>'+
+    (allLoose ? '' : '<button type="button" onclick="cfSave(true)" style="'+CF_LNK+'width:100%;">Guardar sin libro</button>');
+}
+function cfBar(){ var b = document.getElementById('cf-bar'); if(b && CF) b.innerHTML = cfBarHTML(); }
+function cfCardFill(o){
+  var t = document.getElementById('cf-t-'+o.id); if(!t) return;
+  if(!o.edited){ t.value = o.txt; cfGrow(t); }
+  var s = document.getElementById('cf-s-'+o.id); if(s){ s.textContent = cfStatusTxt(o); s.style.display = cfStatusTxt(o) ? '' : 'none'; }
+  var l = document.getElementById('cf-l-'+o.id); if(l) l.innerHTML = cfToolsHTML(o);
+  var im = document.getElementById('cf-im-'+o.id); if(im) im.innerHTML = cfImgsHTML(o);
+  var nt = document.getElementById('cf-o-'+o.id); if(nt) nt.innerHTML = cfNotesHTML(o);
+  var pi = document.getElementById('cf-p-'+o.id); if(pi && o.pg && !o.pgTouched) pi.value = o.pg;
+  var pa = document.getElementById('cf-pa-'+o.id); if(pa && o.pgAuto) pa.textContent = 'leída de la foto';
+  cfCount(o); cfJoinRefresh(); cfDraftLater();
+}
+function cfCount(o){ var n = document.getElementById('cf-n-'+o.id); if(n){ n.textContent = cfCountTxt(o); n.style.cssText = 'font-size:12px;margin-top:4px;'+cfCountStyle(o); } }
+function cfTxt(id, t){ var o = cfFind(id); if(!o) return; clearTimeout(window._cfJT); window._cfJT = setTimeout(cfJoinRefresh, 600); var had = /\n/.test(o.txt||''); o.txt = t.value; o.edited = true; cfGrow(t); cfCount(o); if(had!==/\n/.test(o.txt)){ var l = document.getElementById('cf-l-'+id); if(l) l.innerHTML = cfToolsHTML(o); } cfDraftLater(); }
+function cfPg(id, v){ var o = cfFind(id); if(o){ o.pg = v; o.pgTouched = true; o.pgAuto = false; var a = document.getElementById('cf-pa-'+id); if(a) a.textContent = ''; cfDraftLater(); } }
+function cfLines(id, join){
+  var o = cfFind(id); if(!o) return; o.txt = join ? ocrClean(o.edited ? o.txt : o.raw, true) : ocrClean(o.raw, false);
+  var t = document.getElementById('cf-t-'+id); if(t){ t.value = o.txt; cfGrow(t); } var l = document.getElementById('cf-l-'+id); if(l) l.innerHTML = cfToolsHTML(o); cfDraftLater();
+}
+function cfGoPhoto(n){ var sc = document.getElementById('cf-scroll'), c = sc && sc.querySelector('[data-ph="'+n+'"]'); if(c) sc.scrollTop += c.getBoundingClientRect().top - sc.getBoundingClientRect().top - 6; }
+function cfZoom(box){ var im = box.querySelector('img'), big = box.getAttribute('data-z')!=='1'; box.setAttribute('data-z', big?'1':'0'); box.style.cursor = big?'zoom-out':'zoom-in'; im.style.maxHeight = big?'none':'110px'; im.style.width = big?'100%':''; }
+function cfJoinTxt(a, b){
+  a = String(a||'').trim(); b = String(b||'').trim(); if(!a) return b; if(!b) return a;
+  if(/[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]-$/.test(a) && /^[a-záéíóúüñ]/.test(b)) return a.slice(0,-1)+b; // palabra cortada al pasar la página
+  return a+' '+b;
+}
+function cfJoinPg(a, b){ a = String(a||'').trim(); b = String(b||'').trim(); if(!a) return b; if(!b || b===a) return a; return (a.split(/[–-]/)[0]+'–'+b.split(/[–-]/).pop()).slice(0,10); }
+function cfJoin(id){
+  var i = CF.q.findIndex(function(o){ return o.id===id; }); if(i<1) return; var a = CF.q[i-1], b = CF.q[i];
+  if(a.wait || b.wait){ toast('Espera a que termine de leer'); return; }
+  var m = {id:uid(), url:a.url||b.url, url2:a.url ? (b.url||a.url2||'') : '', ph:a.ph||b.ph, ph2:b.ph2||b.ph, raw:'', txt:cfJoinTxt(a.txt,b.txt), pg:cfJoinPg(a.pg,b.pg), book:a.book||b.book, wait:false, edited:true, undo:[a,b], notes:(a.notes||[]).concat(b.notes||[]), doubts:(a.doubts||[]).concat(b.doubts||[]), pgAuto:a.pgAuto||b.pgAuto};
+  CF.q.splice(i-1, 2, m); cfReviewDraw(); cfDraftLater();
+}
+function cfUnjoin(id){ var i = CF.q.findIndex(function(o){ return o.id===id; }); if(i<0 || !CF.q[i].undo) return; CF.q.splice.apply(CF.q, [i,1].concat(CF.q[i].undo)); cfReviewDraw(); cfDraftLater(); }
+function cfUp(id){ var i = CF.q.findIndex(function(o){ return o.id===id; }); if(i<1) return; var o = CF.q.splice(i,1)[0]; CF.q.splice(i-1,0,o); cfReviewDraw(); cfDraftLater(); }
+function cfDrop(id){
+  var i = CF.q.findIndex(function(o){ return o.id===id; }); if(i<0) return; var C = CF, o = CF.q.splice(i,1)[0];
+  if(!CF.q.length){ cfDraftClear(); CF = null; removeOverlay('ocr-res'); toastUndo('Cita quitada', function(){ CF = C; C.q.push(o); cfReviewOpen(); cfDraftLater(); }); return; }
+  cfReviewDraw(); cfDraftLater(); toastUndo('Cita quitada', function(){ if(CF!==C) return; C.q.splice(Math.min(i,C.q.length),0,o); cfReviewDraw(); cfDraftLater(); });
+}
+function cfBookTap(id){
+  var o = cfFind(id); if(!o) return;
+  cfPickOpen(o.book, CF.q.length, function(book, all){
+    (all ? CF.q : [o]).forEach(function(x){ x.book = book; var el = document.getElementById('cf-b-'+x.id); if(el) el.innerHTML = cfBookRowHTML(x); });
+    cfBar(); cfJoinRefresh(); cfDraftLater();
+  });
+}
+// Se llama desde removeOverlay: cerrar la revisión nunca bota el trabajo.
+function cfReviewClosed(){
+  if(!CF) return; cfDraftSave(); var had = !!cfDraftGet(); CF = null; if(had) toast('Quedó como borrador en «Cita desde foto»');
+}
+// Elegir libro
+function cfPickOpen(sel, n, cb){
+  window._cfPickCb = cb; var ov = cfOverlay('cf-pick', 730, true);
+  var books = cfBooks(), pre = CF && CF.preset;
+  if(pre && pre!=='__ci' && !books.some(function(x){ return x.id===pre; })){ var pi = colItem(pre); if(pi) books.unshift(pi); }
+  var row = function(id, cover, t, s){ var on = sel===id; return '<button type="button" onclick="cfPickDo(\''+id+'\')" style="display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 0;border:none;border-top:1px solid var(--line-soft);background:none;text-align:left;cursor:pointer;font-family:Inter,sans-serif;color:var(--ink);">'+cover+'<span style="flex:1;min-width:0;"><span style="display:block;font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+esc(t)+'</span><span style="display:block;font-size:12px;color:var(--muted);">'+esc(s)+'</span></span><span style="width:20px;color:var(--accent-text);font-weight:800;">'+(on?'✓':'')+'</span></button>'; };
+  brPutSheet(ov, '<div class="sheet" style="max-height:88vh;overflow-y:auto;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><span class="serif" style="font-weight:700;font-size:19px;">¿De qué libro es?</span><button aria-label="Cerrar" onclick="removeOverlay(\'cf-pick\')" style="background:none;border:none;font-size:24px;color:var(--muted);cursor:pointer;line-height:1;">×</button></div>'+
+    (n>1 ? '<label style="display:flex;align-items:center;gap:10px;min-height:44px;font-size:13.5px;color:var(--ink-soft);cursor:pointer;"><input type="checkbox" id="cf-all" style="width:18px;height:18px;margin:0;accent-color:var(--accent);"/> Usar el mismo en las '+n+' citas</label>' : '')+
+    (pre==='__ci' ? (function(){ var b = cfBookInfo('__ci'); return row('__ci', cfCoverHTML(b.it), b.t, b.s); })() : '')+
+    books.map(function(x){ return row(x.id, cfCoverHTML(x), x.title, x.status==='curso' ? 'En curso'+(x.author?' · '+x.author:'') : (x.author||colSubLabel(x)||'')); }).join('')+
+    (window._cfNoNone ? '' : row('', cfCoverHTML(null), 'Sin libro', 'La asignas después'))+
+    '<div style="border-top:1px solid var(--line-soft);padding-top:6px;"><button type="button" class="st-link" onclick="var f=document.getElementById(\'cf-new\');f.style.display=\'block\';this.style.display=\'none\';document.getElementById(\'cf-nt\').focus()">+ Libro que no está en la lista</button>'+
+    '<div id="cf-new" style="display:none;padding-top:6px;"><input id="cf-nt" class="finp" maxlength="90" placeholder="Título" style="margin:0 0 8px;"/><input id="cf-na" class="finp" maxlength="60" placeholder="Autor (opcional)" style="margin:0 0 10px;"/><button type="button" class="sbtn" style="width:100%;" onclick="cfPickNew()">Agregar y elegir</button></div></div></div>');
+}
+function cfPickDo(id){ var c = document.getElementById('cf-all'), cb = window._cfPickCb; removeOverlay('cf-pick'); if(cb) cb(id, !!(c&&c.checked)); }
+function cfPickNew(){
+  var t = ((document.getElementById('cf-nt')||{}).value||'').trim(), a = ((document.getElementById('cf-na')||{}).value||'').trim(); if(!t){ toast('Escribe el título'); return; }
+  var it = {id:uid(), type:'libro', sub:'libro', title:t.slice(0,90), author:a.slice(0,60), status:'curso', start:todayStr(), quotes:[], createdAt:Date.now(), updatedAt:Date.now()};
+  (S.collection = S.collection||[]).push(it); saveState(); cfPickDo(it.id);
+}
+function cfPut(book, q){
+  if(book==='__ci'){ if(!CI || !CI.d) return false; (CI.d.quotes = CI.d.quotes||[]).push(q); return true; }
+  var it = colItem(book); if(!it) return false;
+  (it.quotes = it.quotes||[]).push(q); it.later = false; it.updatedAt = Date.now();
+  if(typeof CI!=='undefined' && CI && CI.id===book && CI.d) (CI.d.quotes = CI.d.quotes||[]).push(JSON.parse(JSON.stringify(q)));
+  return true;
+}
+function cfViewsRefresh(){
+  try{ if(document.getElementById('ci-quotes')) colQuotesRefresh(); else if(document.getElementById('col-item') && typeof CI!=='undefined' && CI) colItemDraw(); }catch(e){}
+  try{ if(document.getElementById('col-view')) colDraw(); }catch(e){}
+  try{ if(document.getElementById('cita-tray')) citaTrayDraw(); }catch(e){}
+}
+function cfSave(noBook){
+  if(!CF) return;
+  if(CF.q.some(function(o){ return o.wait && !o.edited; })){ toast('Todavía se está leyendo una foto'); return; }
+  var res = CF.q.filter(function(o){ return String(o.txt||'').trim(); });
+  if(!res.length){ toast('No hay texto que guardar'); return; }
+  if(res.some(function(o){ return o.txt.trim().length>QUOTE_MAX; })){ toast('Máximo '+QUOTE_MAX+' caracteres por cita'); return; }
+  var loose = 0, names = {};
+  res.forEach(function(o){
+    var q = {id:uid(), text:o.txt.trim(), page:String(o.pg||'').trim(), date:todayStr()}, b = noBook ? '' : o.book;
+    if(b && cfPut(b, q)) names[cfBookInfo(b).t] = 1; else { looseAdd(q); loose++; }
+  });
+  saveState(); cfDraftClear(); CF = null; removeOverlay('ocr-res'); removeOverlay('cita-foto'); cfViewsRefresh();
+  var n = res.length, bk = Object.keys(names);
+  toast('✓ '+(n===1?'Cita guardada':n+' citas guardadas')+(loose===n ? ' sin libro' : (loose ? ' ('+loose+' sin libro)' : (bk.length===1 ? ' en «'+bk[0]+'»' : ''))));
+}
+// ── Citas sin libro ──
+var TRAY = {sel:{}};
+function looseLive(){ return (S.looseQuotes||[]).filter(function(x){ return x && !x.del; }); }
+function looseAdd(q){ q.createdAt = Date.now(); q.updatedAt = Date.now(); (S.looseQuotes = S.looseQuotes||[]).push(q); }
+function citaTrayOpen(){ TRAY.sel = {}; cfOverlay('cita-tray', 645, true); citaTrayDraw(); }
+function citaTrayDraw(){
+  var ov = document.getElementById('cita-tray'); if(!ov) return;
+  var L = looseLive().slice().sort(function(a,b){ return (b.createdAt||0)-(a.createdAt||0); });
+  Object.keys(TRAY.sel).forEach(function(id){ if(!L.some(function(x){ return x.id===id; })) delete TRAY.sel[id]; });
+  var sug = cfBooks().filter(function(x){ return x.type==='libro'; })[0];
+  var nsel = Object.keys(TRAY.sel).length;
+  var btn2 = 'min-height:40px;border:1.5px solid var(--line);border-radius:6px;background:none;color:var(--ink);font-size:13px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;padding:0 12px;';
+  brPutSheet(ov, '<div class="sheet" style="max-height:92vh;overflow-y:auto;"><div style="display:flex;justify-content:space-between;align-items:center;"><span class="serif" style="font-weight:700;font-size:20px;">Citas sin libro</span><button aria-label="Cerrar" onclick="removeOverlay(\'cita-tray\')" style="background:none;border:none;font-size:24px;color:var(--muted);cursor:pointer;line-height:1;">×</button></div>'+
+    '<div style="font-size:13px;color:var(--muted);line-height:1.5;margin:2px 0 8px;">'+(L.length ? 'Toca un texto para corregirlo. Marca varias para asignarlas juntas.' : 'No quedan citas por asignar.')+'</div>'+
+    L.map(function(q){
+      var on = !!TRAY.sel[q.id];
+      return '<div style="border-top:1px solid var(--line-soft);padding:12px 0;display:flex;gap:12px;align-items:flex-start;"><input type="checkbox" aria-label="Elegir cita" '+(on?'checked':'')+' onchange="trayTog(\''+q.id+'\',this.checked)" style="width:20px;height:20px;margin:2px 0 0;flex-shrink:0;accent-color:var(--accent);"/><div style="flex:1;min-width:0;">'+
+        '<div onclick="trayEdit(\''+q.id+'\')" style="font-family:Georgia,serif;font-size:15px;line-height:1.55;color:var(--ink);cursor:pointer;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;">«'+colFmtHTML(q.text)+'»</div>'+
+        '<div style="font-size:12px;color:var(--muted);margin:4px 0 8px;">'+esc(fmtShortDate(q.date))+(q.page?' · pág. '+esc(q.page):'')+'</div>'+
+        '<div style="display:flex;gap:8px;align-items:center;">'+(sug?'<button type="button" onclick="trayAssign([\''+q.id+'\'],\''+sug.id+'\')" style="'+btn2+'flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">'+esc(sug.title)+'</button>':'')+'<button type="button" onclick="trayPick([\''+q.id+'\'])" style="'+btn2+(sug?'':'flex:1;')+'flex-shrink:0;">'+(sug?'Otro libro':'Elegir libro')+'</button><button type="button" onclick="trayDel(\''+q.id+'\')" style="background:none;border:none;color:var(--muted);font-size:12.5px;cursor:pointer;font-family:Inter,sans-serif;padding:8px 0;flex-shrink:0;">Quitar</button></div></div></div>';
+    }).join('')+
+    '<div id="tray-bar" style="position:sticky;bottom:0;background:var(--paper);padding-top:10px;">'+trayBarHTML(nsel)+'</div></div>');
+}
+function trayBarHTML(n){ return n ? '<button type="button" class="sbtn" style="width:100%;" onclick="trayPick(Object.keys(TRAY.sel))">Asignar '+n+(n===1?' cita':' citas')+' a un libro</button>' : '<button type="button" class="cbtn" style="width:100%;" onclick="citaFotoOpen(\'\')">'+ico('camera',16,1.8)+' Cita desde foto</button>'; }
+function trayTog(id, on){ if(on) TRAY.sel[id] = 1; else delete TRAY.sel[id]; var b = document.getElementById('tray-bar'); if(b) b.innerHTML = trayBarHTML(Object.keys(TRAY.sel).length); }
+function trayPick(ids){ window._cfNoNone = true; cfPickOpen(null, 1, function(book){ trayAssign(ids, book); }); window._cfNoNone = false; }
+function trayAssign(ids, book){
+  var moved = [];
+  ids.forEach(function(id){
+    var x = (S.looseQuotes||[]).find(function(y){ return y.id===id && !y.del; }); if(!x) return;
+    if(!cfPut(book, {id:x.id, text:x.text, page:x.page, date:x.date})) return;
+    x.del = 1; x.updatedAt = Date.now(); moved.push(x);
+  });
+  if(!moved.length) return; TRAY.sel = {}; saveState(); cfViewsRefresh();
+  var it = colItem(book);
+  toastUndo((moved.length===1?'Asignada':moved.length+' asignadas')+' a «'+((it&&it.title)||'')+'»', function(){
+    var t = colItem(book); if(t){ var ids2 = moved.map(function(m){ return m.id; }); t.quotes = (t.quotes||[]).filter(function(q){ return ids2.indexOf(q.id)<0; }); t.updatedAt = Date.now(); }
+    moved.forEach(function(m){ delete m.del; m.updatedAt = Date.now(); }); saveState(); cfViewsRefresh();
+  });
+}
+function trayDel(id){
+  var x = (S.looseQuotes||[]).find(function(y){ return y.id===id; }); if(!x) return; x.del = 1; x.updatedAt = Date.now(); saveState(); cfViewsRefresh();
+  toastUndo('Cita quitada', function(){ delete x.del; x.updatedAt = Date.now(); saveState(); cfViewsRefresh(); });
+}
+function trayEdit(id){
+  var x = (S.looseQuotes||[]).find(function(y){ return y.id===id; }); if(!x) return; var ov = cfOverlay('tray-ed', 700, true);
+  brPutSheet(ov, '<div class="sheet"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><span class="serif" style="font-weight:700;font-size:19px;">Corregir cita</span><button aria-label="Cerrar" onclick="removeOverlay(\'tray-ed\')" style="background:none;border:none;font-size:24px;color:var(--muted);cursor:pointer;line-height:1;">×</button></div>'+
+    '<textarea id="te-t" class="finp" rows="8" maxlength="'+QUOTE_MAX+'" aria-label="Texto de la cita" style="width:100%;box-sizing:border-box;font-family:Georgia,serif;font-size:16px;line-height:1.55;text-align:left;hyphens:manual;">'+esc(x.text)+'</textarea>'+
+    '<button type="button" class="st-link" style="margin-top:6px;" onclick="fmtField(\'te-t\')">Cursivas y negritas</button><input id="te-p" class="finp" maxlength="10" placeholder="Página (opcional)" value="'+esc(x.page||'')+'" style="margin:8px 0 12px;"/><button type="button" class="sbtn" style="width:100%;" onclick="trayEditSave(\''+id+'\')">Guardar</button></div>');
+}
+function trayEditSave(id){
+  var x = (S.looseQuotes||[]).find(function(y){ return y.id===id; }); if(!x) return;
+  var t = ((document.getElementById('te-t')||{}).value||'').trim(); if(!t){ toast('Escribe la cita'); return; }
+  x.text = t; x.page = ((document.getElementById('te-p')||{}).value||'').trim(); x.updatedAt = Date.now(); saveState(); removeOverlay('tray-ed'); citaTrayDraw();
+}
+// Citas largas: se reparten en láminas cortando al final de una oración (nunca a mitad de palabra).
+function colAutoParts(t){
+  var out = [];
+  colSplitParts(t).forEach(function(p){
+    if(p.length<=600){ out.push(p); return; }
+    var bits = [];
+    (p.match(/[^.!?…]+(?:[.!?…]+["»”’)\]]*\s*|$)|[.!?…]+\s*/g)||[p]).forEach(function(s){ if(s.length<=480) bits.push(s); else (s.match(/\S+\s*/g)||[s]).forEach(function(w){ bits.push(w); }); });
+    var target = p.length/Math.ceil(p.length/480), cur = '';
+    bits.forEach(function(b){ if(cur && (cur.length+b.length > 560 || (cur.length >= target*0.75 && cur.length+b.length > target*1.1))){ out.push(cur.trim()); cur = ''; } cur += b; });
+    if(cur.trim()) out.push(cur.trim());
+  });
+  return out;
+}
+function cpQuoteSlides(q, d){
+  var ps = (d && d.type==='escrito') ? colSplitParts(q.text) : colAutoParts(q.text);
+  if(ps.length>1) return ps.map(function(pt){ return {id:cpUid(), type:'quote', qid:q.id, qtext:pt, comment:''}; });
+  return [{id:cpUid(), type:'quote', qid:q.id, comment:''}];
+}
+// ── Cursivas y negritas en citas: _cursiva_, **negrita**, *resaltado* ──
+function colMarks(t){
+  return String(t==null?'':t).replace(/\*\*(?=[^\s])([\s\S]*?[^\s])\*\*/g,'\u0004$1\u0004')
+    .replace(/(^|[^A-Za-z0-9À-ÿ_])_(?=[^\s_])([\s\S]*?[^\s_])_(?![A-Za-z0-9À-ÿ_])/g,'$1\u0002$2\u0002');
+}
+function colSegs(t){
+  var it = false, b = false, hl = false, out = [];
+  colMarks(t).split(/([\u0002\u0004*])/).forEach(function(s){
+    if(s==='\u0002'){ it = !it; return; } if(s==='\u0004'){ b = !b; return; } if(s==='*'){ hl = !hl; return; }
+    if(s) out.push({s:s, it:it, b:b, hl:hl});
+  });
+  return out;
+}
+function colPlain(t){ return colMarks(t).replace(/[\u0002\u0004*]/g,''); }
+function colFmtHTML(t){
+  return colSegs(t).map(function(g){ var h = esc(g.s); if(g.it) h = '<em>'+h+'</em>'; if(g.b) h = '<strong>'+h+'</strong>'; if(g.hl) h = '<span style="font-weight:700;">'+h+'</span>'; return h; }).join('');
+}
+// Une palabras con el mismo formato y deja la puntuación fuera de las marcas.
+function cfStyled(words){
+  var key = function(w){ return (w.b?1:0)+(w.it?2:0)+(w.hl?4:0); }, out = [], i = 0;
+  while(i<words.length){
+    var k = key(words[i]), j = i; if(k) while(j+1<words.length && key(words[j+1])===k) j++;
+    var seg = words.slice(i,j+1).map(function(w){ return w.t; }).join(' ');
+    if(k){
+      var m = seg.match(/^([^A-Za-z0-9À-ÿ]*)([\s\S]*?)([^A-Za-z0-9À-ÿ]*)$/);
+      if(m && m[2]){ var c = m[2]; if(k&1) c = '**'+c+'**'; if(k&2) c = '_'+c+'_'; if(k&4) c = '*'+c+'*'; seg = m[1]+c+m[3]; }
+    }
+    out.push(seg); i = j+1;
+  }
+  return out.join(' ');
+}
+// Editor por palabras: tocar una palabra la pone o la quita en cursiva o negrita.
+var FMT = null;
+function fmtWords(text){
+  var lines = [[]], cur = null;
+  var flush = function(){ if(cur){ lines[lines.length-1].push(cur); cur = null; } };
+  colSegs(text).forEach(function(g){
+    g.s.split('').forEach(function(ch){
+      if(ch==='\n'){ flush(); lines.push([]); return; }
+      if(ch===' '||ch==='\t'){ flush(); return; }
+      if(!cur) cur = {t:'', it:false, b:false, hl:false, set:false};
+      cur.t += ch; if(!cur.set && /[A-Za-z0-9À-ÿ]/.test(ch)){ cur.it = g.it; cur.b = g.b; cur.hl = g.hl; cur.set = true; }
+    });
+  });
+  flush(); return lines;
+}
+function fmtOpen(text, cb){
+  if(!String(text||'').trim()){ toast('Primero escribe la cita'); return; }
+  FMT = {lines:fmtWords(text), mode:'it', cb:cb}; cfOverlay('cf-fmt', 735, true); fmtDraw();
+}
+function fmtChip(w, li, wi){
+  return '<button type="button" id="fw-'+li+'-'+wi+'" onclick="fmtTap('+li+','+wi+')" aria-pressed="'+!!(FMT.mode==='it'?w.it:w.b)+'" style="border:1.5px solid '+((w.it||w.b)?'var(--accent)':'transparent')+';border-radius:4px;background:'+((w.it||w.b)?'var(--bg)':'none')+';color:var(--ink);font-family:Georgia,serif;font-size:17px;line-height:1.3;padding:5px 3px;cursor:pointer;'+(w.it?'font-style:italic;':'')+(w.b?'font-weight:700;':'')+'">'+esc(w.t)+'</button>';
+}
+function fmtDraw(){
+  var ov = document.getElementById('cf-fmt'); if(!ov || !FMT) return;
+  var tab = function(m, t){ var on = FMT.mode===m; return '<button type="button" onclick="FMT.mode=\''+m+'\';fmtDraw()" style="flex:1;min-height:42px;border:1.5px solid '+(on?'var(--accent)':'var(--line)')+';border-radius:6px;background:'+(on?'var(--accent)':'none')+';color:'+(on?'#fff':'var(--ink)')+';font-size:14px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">'+t+'</button>'; };
+  brPutSheet(ov, '<div class="sheet" style="max-height:88vh;overflow-y:auto;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span class="serif" style="font-weight:700;font-size:19px;">Cursivas y negritas</span><button aria-label="Cerrar" onclick="removeOverlay(\'cf-fmt\')" style="background:none;border:none;font-size:24px;color:var(--muted);cursor:pointer;line-height:1;">×</button></div>'+
+    '<div style="font-size:13px;color:var(--muted);margin-bottom:10px;">Elige el formato y toca las palabras.</div><div style="display:flex;gap:8px;margin-bottom:12px;">'+tab('it','<em>Cursiva</em>')+tab('b','<strong>Negrita</strong>')+'</div>'+
+    FMT.lines.map(function(l, li){ return '<div style="display:flex;flex-wrap:wrap;column-gap:2px;min-height:10px;">'+l.map(function(w, wi){ return fmtChip(w, li, wi); }).join('')+'</div>'; }).join('')+
+    '<div style="position:sticky;bottom:0;background:var(--paper);padding-top:12px;"><button type="button" class="sbtn" style="width:100%;" onclick="fmtDone()">Listo</button></div></div>');
+}
+function fmtTap(li, wi){
+  var w = FMT.lines[li][wi]; if(FMT.mode==='it') w.it = !w.it; else w.b = !w.b;
+  var el = document.getElementById('fw-'+li+'-'+wi); if(el) el.outerHTML = fmtChip(w, li, wi);
+}
+function fmtDone(){ var f = FMT; removeOverlay('cf-fmt'); FMT = null; if(f && f.cb) f.cb(f.lines.map(cfStyled).join('\n')); }
+function cfFmtCard(id){
+  var o = cfFind(id); if(!o) return;
+  if(o.wait){ toast('Espera a que termine de leer'); return; }
+  fmtOpen(o.txt, function(v){ if(!cfFind(id)) return; o.txt = v; o.edited = true; var t = document.getElementById('cf-t-'+id); if(t){ t.value = v; cfGrow(t); } var l = document.getElementById('cf-l-'+id); if(l) l.innerHTML = cfToolsHTML(o); cfCount(o); cfDraftLater(); });
+}
+function fmtField(fid){ var t = document.getElementById(fid); if(!t) return; fmtOpen(t.value, function(v){ var x = document.getElementById(fid); if(x){ x.value = v; if(fid==='cq-t') colQWc(); } }); }
+
+// ── Lectura con posiciones: el lector propio de Android; si no está, el anterior; en último caso, el descargable ──
+function fotosPlugin(){
+  try{ var C = window.Capacitor; if(!C || !(C.isNativePlatform && C.isNativePlatform())) return null;
+    if(C.Plugins && C.Plugins.GramificaFotos) return C.Plugins.GramificaFotos;
+    if(typeof C.registerPlugin==='function' && typeof C.isPluginAvailable==='function' && C.isPluginAvailable('GramificaFotos')) return C.registerPlugin('GramificaFotos');
+  }catch(e){} return null;
+}
+function cfReadImage(url){
+  var F = fotosPlugin(), P = ocrPlugin(), b64 = url.split(',')[1];
+  if(F) return F.readText({image:b64}).then(function(x){ return {text:(x&&x.text)||'', lines:(x&&x.lines)||null}; });
+  if(P) return P.detectText({image:b64}).then(function(x){ return {text:(x&&x.text)||'', lines:null}; });
+  return ocrTesseract(url);
+}
+function cfLinesOf(res){
+  if(res.lines && res.lines.length) return res.lines.map(function(l){ return {words:(l.words||[]).map(function(w){ return {t:String(w.t||''), x:w.x, y:w.y, w:w.w, h:w.h, s:w.s}; }).filter(function(w){ return w.t; })}; });
+  return String(res.text||'').replace(/\r/g,'').split('\n').map(function(l){ return {words:l.split(/[ \t]+/).filter(Boolean).map(function(t){ return {t:t}; })}; });
+}
+function cfLineText(l){ return l.words.map(function(w){ return w.t; }).join(' ').trim(); }
+
+// Número de página: solo en los márgenes (primera y última líneas), solo o junto al encabezado.
+function cfHeaderLike(rest, book){
+  var letters = rest.replace(/[^A-Za-zÀ-ÿ]/g,''); if(letters.length<3 || rest.length>48) return false;
+  if(letters.replace(/[^A-ZÀ-Þ]/g,'').length/letters.length > .7) return true;
+  var ref = (((book&&book.title)||'')+' '+((book&&book.author)||'')).toLowerCase().split(/\s+/).filter(function(x){ return x.length>3; });
+  var low = rest.toLowerCase(); return ref.some(function(x){ return low.indexOf(x)>=0; });
+}
+function cfPageLine(t, book){
+  t = String(t||'').trim(); var m, n = 0, alone = false;
+  if((m = t.match(/^[-–—|·•\[(]?\s*(\d{1,4})\s*[-–—|·•\])]?$/))){ n = +m[1]; alone = true; }
+  else if((m = t.match(/^(\d{1,4})\s*[-–—|·•]?\s+(\D.*)$/)) && cfHeaderLike(m[2], book)) n = +m[1];
+  else if((m = t.match(/^(\D.*?)\s*[-–—|·•]?\s+(\d{1,4})$/)) && cfHeaderLike(m[1], book)) n = +m[2];
+  if(!n) return null;
+  var max = parseInt(book && book.pages, 10)||0;
+  if(max && n>max+20) return null;
+  if(n>=1500 && n<=2100 && !(max>=n)) return null; // parece un año
+  return {n:n, alone:alone};
+}
+function cfPageFind(lines, book){
+  var L = lines.map(cfLineText).filter(Boolean); if(!L.length) return '';
+  var idx = [L.length-1, L.length-2, 0, 1].filter(function(i,k,a){ return i>=0 && i<L.length && a.indexOf(i)===k; });
+  var found = idx.map(function(i){ return cfPageLine(L[i], book); }).filter(Boolean);
+  var best = found.filter(function(f){ return f.alone; })[0] || found[0];
+  return best ? String(best.n) : '';
+}
+function cfStripMargins(lines, book){
+  var L = lines.slice(), drop = function(l){ return l && (!cfLineText(l) || cfPageLine(cfLineText(l), book)); };
+  if(L.length>1){ while(L.length && drop(L[0])) L.shift(); while(L.length && drop(L[L.length-1])) L.pop(); }
+  return L;
+}
+
+// Llamadas de nota al pie: se quitan las claras (avisando) y se señalan las dudosas. Nunca se toca una fórmula.
+var CF_SUP = '⁰¹²³⁴⁵⁶⁷⁸⁹';
+function cfSupStr(n){ return String(n).replace(/\d/g, function(d){ return CF_SUP[+d]; }); }
+function cfRaised(w, lineH, base){
+  if(!w.s || !w.s.length || !lineH) return 0;
+  var k = 0; for(var i=w.s.length-1;i>=0;i--){ var s = w.s[i]; if(/^[0-9⁰¹²³⁴-⁹]$/.test(s[0]) && s[4] < lineH*.8 && (s[2]+s[4]) < base - lineH*.16) k++; else if(!/^[.,;:!?»”")\]]$/.test(s[0])) break; }
+  return k;
+}
+function cfMed(a){ if(!a.length) return 0; var b = a.slice().sort(function(x,y){ return x-y; }); return b[Math.floor(b.length/2)]; }
+function cfFindNotes(lines){
+  var notes = [], doubts = [], P = '[.,;:!?»”"\\)\\]]';
+  var reSup = new RegExp('^(.*?(?:[A-Za-zÀ-ÿ]{3,}'+P+'*|'+P+'))(['+CF_SUP+']{1,3}|[¹²³]{1,3})('+P+'*)$');
+  var reDig = new RegExp('^(.*?(?:[A-Za-zÀ-ÿ]{3,}'+P+'*|[»”"]))(\\d{1,3})('+P+'*)$');
+  var abbr = /(^|[^A-Za-zÀ-ÿ])(art|cap|vol|núm|num|pág|pag|fig|sec|lib|tom|vers|ibid)\.$/i;
+  lines.forEach(function(l){
+    var formula = /[=+×÷^√∑∫≤≥≈<>]/.test(cfLineText(l));
+    var syms = []; l.words.forEach(function(w){ (w.s||[]).forEach(function(s){ if(/^[A-Za-zÀ-ÿ]$/.test(s[0])) syms.push(s); }); });
+    var base = cfMed(syms.map(function(s){ return s[2]+s[4]; })), lineH = cfMed(l.words.map(function(w){ return w.h||0; }).filter(Boolean));
+    for(var i=0;i<l.words.length;i++){
+      var w = l.words[i], m = w.t.match(reSup) || w.t.match(reDig), prev = i ? l.words[i-1] : null;
+      // número suelto, pequeño y elevado, después de una palabra
+      if(!m && prev && /^\d{1,3}$/.test(w.t) && cfRaised(w, lineH, base)===w.t.length && /[A-Za-zÀ-ÿ]{3,}/.test(prev.t)){
+        if(formula) doubts.push({w:prev, ins:' '+w.t, n:w.t});
+        else { notes.push({w:prev, ins:' '+w.t, n:w.t}); l.words.splice(i,1); i--; }
+        continue;
+      }
+      if(!m){
+        var r = cfRaised(w, lineH, base); if(r){ var mm = w.t.match(new RegExp('^(.*?[A-Za-zÀ-ÿ]{3,}'+P+'*)(\\d{'+r+'})('+P+'*)$')); if(mm) m = mm; }
+        if(!m) continue;
+      }
+      var pre = m[1], num = m[2], suf = m[3], word = (pre.match(/[A-Za-zÀ-ÿ]+(?=[^A-Za-zÀ-ÿ]*$)/)||[''])[0];
+      if(abbr.test(pre)) continue;
+      if(word.length>1 && word===word.toUpperCase() && /[A-ZÀ-Þ]$/.test(pre)) continue; // siglas: COVID19
+      if(formula){ doubts.push({w:w, ins:num, n:num, at:pre.length}); continue; }
+      w.t = pre+suf; notes.push({w:w, ins:num, n:num, at:pre.length});
+    }
+  });
+  return {notes:notes, doubts:doubts};
+}
+
+// Cursivas y negritas: se comparan la inclinación y el grosor de cada palabra con los del resto. Es una sugerencia.
+function cfInk(img, w){
+  var H = 40, k = H/w.h, W = Math.max(4, Math.round(w.w*k)); if(W>600) return null;
+  var cv = document.createElement('canvas'); cv.width = W; cv.height = H; var c = cv.getContext('2d', {willReadFrequently:true});
+  c.fillStyle = '#fff'; c.fillRect(0,0,W,H); c.drawImage(img, w.x, w.y, w.w, w.h, 0, 0, W, H);
+  var d = c.getImageData(0,0,W,H).data, g = new Uint8Array(W*H), hist = new Array(256).fill(0), i, sum = 0;
+  for(i=0;i<W*H;i++){ g[i] = (d[i*4]*3+d[i*4+1]*6+d[i*4+2])/10|0; hist[g[i]]++; sum += g[i]; }
+  var tot = W*H, sb = 0, wb = 0, best = 0, th = 128;
+  for(i=0;i<256;i++){ wb += hist[i]; if(!wb) continue; var wf = tot-wb; if(!wf) break; sb += i*hist[i]; var mb = sb/wb, mf = (sum-sb)/wf, v = wb*wf*(mb-mf)*(mb-mf); if(v>best){ best = v; th = i; } }
+  var ink = new Uint8Array(tot), n = 0; for(i=0;i<tot;i++){ if(g[i]<=th){ ink[i] = 1; n++; } }
+  if(n > tot*.6){ n = 0; for(i=0;i<tot;i++){ ink[i] = ink[i]?0:1; n += ink[i]; } } // fondo oscuro
+  if(n<20) return null;
+  return {ink:ink, W:W, H:H, n:n, k:k};
+}
+function cfSlant(m){
+  var bestS = 0, best = -1, W = m.W, H = m.H, off = 24;
+  for(var s=-.1; s<=.451; s+=.025){
+    var col = new Uint32Array(W+off*2);
+    for(var y=0;y<H;y++){ var sh = Math.round(s*(y-H/2))+off; for(var x=0;x<W;x++) if(m.ink[y*W+x]) col[x+sh]++; }
+    var sc = 0; for(var i=0;i<col.length;i++) sc += col[i]*col[i];
+    if(sc>best){ best = sc; bestS = s; }
+  }
+  return bestS;
+}
+function cfWeight(m){
+  var per = 0, W = m.W, H = m.H, a = m.ink;
+  for(var y=0;y<H;y++) for(var x=0;x<W;x++){ if(!a[y*W+x]) continue; if(x===0||!a[y*W+x-1]) per++; if(x===W-1||!a[y*W+x+1]) per++; if(y===0||!a[(y-1)*W+x]) per++; if(y===H-1||!a[(y+1)*W+x]) per++; }
+  return per ? (2*m.n/per)/m.k : 0; // grosor del trazo en píxeles de la foto
+}
+function cfDetectStyles(lines, img){
+  var list = [];
+  lines.forEach(function(l){
+    var lh = cfMed(l.words.map(function(w){ return w.h||0; }).filter(Boolean)); if(lh<18) return;
+    l.words.forEach(function(w){
+      if(!(w.w>0 && w.h>0) || w.t.replace(/[^A-Za-zÀ-ÿ]/g,'').length<3) return;
+      var m = cfInk(img, w); if(!m) return; list.push({w:w, s:cfSlant(m), g:cfWeight(m)/lh});
+    });
+  });
+  if(list.length<5) return;
+  var ms = cfMed(list.map(function(x){ return x.s; })), mg = cfMed(list.map(function(x){ return x.g; }));
+  list.forEach(function(x){ x.w.it = x.s-ms >= .14; x.w.b = mg>0 && x.g/mg >= 1.3; });
+  // una palabra corta entre dos con el mismo formato lo hereda
+  lines.forEach(function(l){ for(var i=1;i<l.words.length-1;i++){ var a = l.words[i-1], w = l.words[i], b = l.words[i+1]; if(w.t.length<4){ if(a.it && b.it) w.it = true; if(a.b && b.b) w.b = true; } } });
+}
+function cfImg(url){ return new Promise(function(ok){ var im = new Image(); im.onload = function(){ ok(im); }; im.onerror = function(){ ok(null); }; im.src = url; }); }
+
+// Arma el texto de una cita a partir de lo leído.
+function cfCompose(o, res, img, book){
+  var lines = cfStripMargins(cfLinesOf(res), book);
+  if(img) try{ cfDetectStyles(lines, img); }catch(e){}
+  var f = cfFindNotes(lines), marks = f.notes.concat(f.doubts);
+  var build = function(tag){
+    var L = lines.map(function(l){ return {words:l.words.map(function(w){ var c = {t:w.t, it:w.it, b:w.b, ref:w}; return c; })}; });
+    if(tag) marks.forEach(function(n, i){ L.forEach(function(l){ l.words.forEach(function(c){ if(c.ref===n.w){ var at = n.at!=null ? n.at : c.t.replace(/\uE000\d+\uE001/g,'').length; c.t = c.t.slice(0,at)+'\uE000'+i+'\uE001'+c.t.slice(at); } }); }); });
+    return L.map(function(l){ return cfStyled(l.words); }).join('\n').replace(/-(\*\*|_)\n\1/g,'-\n');
+  };
+  o.raw = build(false);
+  var tagged = ocrClean(build(true), true), ctx = {};
+  tagged.replace(/\uE000(\d+)\uE001/g, function(all, i, pos){ ctx[i] = tagged.slice(0,pos).replace(/\uE000\d+\uE001/g,'').slice(-26); return all; });
+  var item = function(n, i){ return ctx[i]!=null ? {n:n.n, ins:n.ins, ctx:ctx[i]} : null; };
+  o.notes = f.notes.map(item).filter(Boolean);
+  o.doubts = f.doubts.map(function(n, i){ return item(n, i+f.notes.length); }).filter(Boolean);
+}
+function cfCtxFind(txt, ctx){
+  var rx = ctx.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\s+/g,'\\s+');
+  var m = new RegExp(rx).exec(txt); return m ? m.index+m[0].length : -1;
+}
+function cfNoteRestore(id, i){
+  var o = cfFind(id); if(!o || !o.notes[i]) return; var n = o.notes[i], p = cfCtxFind(o.txt, n.ctx);
+  if(p<0){ toast('Ya cambiaste esa parte: escribe el '+n.n+' a mano'); return; }
+  o.txt = o.txt.slice(0,p)+n.ins+o.txt.slice(p); o.notes.splice(i,1); cfNoteRedraw(o);
+}
+function cfDoubt(id, i, remove){
+  var o = cfFind(id); if(!o || !o.doubts[i]) return; var n = o.doubts[i];
+  if(remove){ var p = cfCtxFind(o.txt, n.ctx); if(p<0 || o.txt.substr(p, n.ins.length)!==n.ins){ toast('Ya cambiaste esa parte: bórralo a mano'); return; } o.txt = o.txt.slice(0,p)+o.txt.slice(p+n.ins.length); }
+  o.doubts.splice(i,1); cfNoteRedraw(o);
+}
+function cfNoteRedraw(o){
+  o.edited = true; var t = document.getElementById('cf-t-'+o.id); if(t){ t.value = o.txt; cfGrow(t); }
+  var b = document.getElementById('cf-o-'+o.id); if(b) b.innerHTML = cfNotesHTML(o); cfCount(o); cfDraftLater();
+}
+function cfNotesHTML(o){
+  var nt = o.notes||[], dt = o.doubts||[]; if(!nt.length && !dt.length) return '';
+  var tail = function(c){ return colPlain(c).replace(/\s+/g,' ').split(' ').slice(-2).join(' '); };
+  var row = function(txt, btns){ return '<div style="display:flex;align-items:center;gap:10px;min-height:36px;"><span style="flex:1;min-width:0;font-family:Georgia,serif;font-size:14px;color:#f4e8d8;">…'+txt+'</span>'+btns+'</div>'; };
+  var h = '<div style="border:1px solid #5a504b;border-radius:8px;padding:8px 10px;margin-top:8px;">';
+  if(nt.length) h += '<div style="font-size:12px;color:#a8978c;">'+(nt.length===1?'Quité una llamada de nota al pie':'Quité '+nt.length+' llamadas de nota al pie')+'</div>'+
+    nt.map(function(n,i){ return row(esc(tail(n.ctx))+'<sup>'+esc(n.n)+'</sup>', '<button type="button" onclick="cfNoteRestore(\''+o.id+'\','+i+')" style="'+CF_LNK+'">Reponer</button>'); }).join('');
+  if(dt.length) h += '<div style="font-size:12px;color:#e0b46a;'+(nt.length?'margin-top:6px;':'')+'">Revisa: hay una expresión en esta línea, así que no quité nada</div>'+
+    dt.map(function(n,i){ return row(esc(tail(n.ctx)+n.ins), '<button type="button" onclick="cfDoubt(\''+o.id+'\','+i+',true)" style="'+CF_LNK+'">Quitar '+esc(n.n)+'</button><button type="button" onclick="cfDoubt(\''+o.id+'\','+i+',false)" style="'+CF_LNK+'color:#a8978c;">Dejar</button>'); }).join('');
+  return h+'</div>';
+}
+
+// Sugerir unión: la anterior queda sin cerrar y esta empieza en minúscula.
+function cfContinues(a, b){
+  if(!a || !b || a.wait || b.wait || a.book!==b.book) return false;
+  var x = colPlain(a.txt).trim(), y = colPlain(b.txt).trim(); if(!x || !y) return false;
+  return !/[.!?…]["»”')\]]*$/.test(x) && /^[a-záéíóúüñ,;]/.test(y);
+}
+function cfJoinHTML(i){
+  var o = CF.q[i]; if(!i) return '';
+  if(cfContinues(CF.q[i-1], o)) return '<div style="display:flex;align-items:center;gap:10px;border:1.5px solid #e0b46a;border-radius:8px;padding:8px 10px;margin-top:14px;"><span style="flex:1;font-size:13px;line-height:1.4;">Parece que continúa la cita anterior.</span><button type="button" onclick="cfJoin(\''+o.id+'\')" style="border:none;border-radius:6px;background:#f4e8d8;color:#2b1512;font-size:13px;font-weight:800;padding:10px 16px;cursor:pointer;font-family:Inter,sans-serif;">Unir</button></div>';
+  return '<div style="display:flex;justify-content:center;border-top:1px solid #3d3431;margin-top:14px;padding-top:4px;"><button type="button" onclick="cfJoin(\''+o.id+'\')" style="'+CF_LNK+'">'+(CF.q.length===2?'Unir las dos citas':'Unir con la anterior')+'</button></div>';
+}
+function cfJoinRefresh(){ if(!CF) return; CF.q.forEach(function(o,i){ var el = document.getElementById('cf-j-'+o.id); if(el) el.innerHTML = cfJoinHTML(i); }); }
+
+// ── Fotos compartidas desde la galería ──
+function cfShared(){ return window._cfShared || []; }
+function cfShareCheck(){
+  var F = fotosPlugin(); if(!F) return;
+  F.pending().then(function(r){
+    var fs = (r && r.files) || []; window._cfShared = fs;
+    if(!fs.length || document.getElementById('ocr-crop')) return;
+    var key = fs.join(); if(window._cfShareSeen===key) return; window._cfShareSeen = key;
+    citaFotoOpen(CF ? CF.preset : '', false);
+  }, function(){});
+}
+function cfSharedStart(){
+  var fs = cfShared(); if(!fs.length) return;
+  if(!CF || !document.getElementById('ocr-res')){ CF = cfNew(window._cfPreset); var d = cfDraftGet(); if(d) CF.prev = d.q.map(cfFromDraft); }
+  removeOverlay('cita-foto'); CF.files = fs.map(function(n){ return {shared:n}; }); CF.i = 0; cfNextPhoto();
+}
+function cfSharedDrop(){
+  var F = fotosPlugin(), fs = cfShared(); if(F) fs.forEach(function(n){ F.remove({name:n}); }); window._cfShared = []; citaFotoOpen(window._cfPreset); toast('Fotos descartadas');
+}
+function cfDone(f){ if(!f || !f.shared) return; var F = fotosPlugin(); if(F) F.remove({name:f.shared}); window._cfShared = cfShared().filter(function(n){ return n!==f.shared; }); }
+// Carga una foto (de la galería o compartida) como lienzo ya reducido.
+function cfLoadPhoto(f){
+  return new Promise(function(ok, no){
+    var use = function(src, blob){ var im = new Image(); im.onload = function(){ if(blob) URL.revokeObjectURL(src); ok(cfShrink(im)); }; im.onerror = function(){ if(blob) URL.revokeObjectURL(src); no(new Error('imagen')); }; im.src = src; };
+    if(f.shared){ var F = fotosPlugin(); if(!F){ no(new Error('sin lector')); return; } F.read({name:f.shared}).then(function(r){ use(r.data, false); }, no); }
+    else use(URL.createObjectURL(f), true);
+  });
+}
+// Sin marcar: lee completas las fotos que quedan, una por una y sin cargarlas todas a la vez.
+function cfAllWhole(){
+  if(!CF) return; var rest = CF.files.slice(CF.i);
+  rest.forEach(function(f){
+    CF.photos.push(''); var ph = CF.photos.length;
+    var o = {id:uid(), url:'', ph:ph, raw:'', txt:'', pg:'', book:cfStartBook(), wait:true, edited:false, whole:true};
+    o.load = function(){ return cfLoadPhoto(f).then(function(cv){
+      CF && (CF.photos[ph-1] = cfThumb(cv)); cfDone(f);
+      var m = Math.min(1, 1800/Math.max(cv.width, cv.height)), c = document.createElement('canvas'); c.width = Math.round(cv.width*m); c.height = Math.round(cv.height*m); c.getContext('2d').drawImage(cv, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', .9);
+    }); };
+    CF.q.push(o); cfReadOne(CF, o);
+  });
+  CF.i = CF.files.length; cfNextPhoto();
+}
+function cfBlobUrl(u){
+  try{ var p = u.split(','), bin = atob(p[1]), a = new Uint8Array(bin.length); for(var i=0;i<bin.length;i++) a[i] = bin.charCodeAt(i); return URL.createObjectURL(new Blob([a], {type:'image/jpeg'})); }catch(e){ return u; }
+}
+// Número de página de una foto marcada: se lee aparte la foto completa.
+function cfPageRead(C, url, list){
+  C.chain = C.chain.then(function(){
+    return cfReadImage(url).then(function(res){
+      var lines = cfLinesOf(res);
+      list.forEach(function(o){ if(o.pg || o.pgTouched) return; var n = cfPageFind(lines, o.book && o.book!=='__ci' ? colItem(o.book) : null); if(!n) return; o.pg = n; o.pgAuto = true; if(CF===C){ var i = document.getElementById('cf-p-'+o.id), a = document.getElementById('cf-pa-'+o.id); if(i) i.value = n; if(a) a.textContent = 'leída de la foto'; cfDraftLater(); } });
+    }, function(){});
+  });
+}
+(function(){
+  setTimeout(function(){ var F = fotosPlugin(); if(!F) return; try{ F.addListener('compartidas', function(){ cfShareCheck(); }); }catch(e){} cfShareCheck(); }, 2200);
+  document.addEventListener('visibilitychange', function(){ if(document.visibilityState==='visible') setTimeout(cfShareCheck, 500); });
+})();
 function ocrCropOpen(im){
   var maxW = window.innerWidth-24, maxH = window.innerHeight-190, sc = Math.min(maxW/im.width, maxH/im.height, 1.5), W = Math.round(im.width*sc), H = Math.round(im.height*sc);
   OCR = {im:im, sc:sc, W:W, H:H, r:{x:W*0.08, y:H*0.3, w:W*0.84, h:H*0.4}, raw:'', join:true, ps:[]};
-  removeOverlay('ocr-crop');
-  var ov = document.createElement('div'); ov.className = 'overlay'; ov.id = 'ocr-crop'; ov.style.zIndex = 700; ov.style.background = '#1d1a17';
+  var ov = cfOverlay('ocr-crop', 725, false); ov.style.background = '#1d1a17';
+  var many = CF && CF.files.length>1;
   ov.innerHTML = '<div style="position:absolute;inset:0;display:flex;flex-direction:column;color:#f4e8d8;">'+
-    '<div style="display:flex;justify-content:space-between;align-items:center;padding:14px 16px;"><button onclick="removeOverlay(\'ocr-crop\')" style="background:none;border:none;color:#b6a592;font-size:15px;font-weight:600;cursor:pointer;">Cancelar</button><span class="serif" style="font-weight:700;font-size:18px;">Elige los pasajes</span><span style="width:60px;"></span></div>'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;padding:14px 16px;"><button onclick="cfCropCancel()" style="background:none;border:none;color:#b6a592;font-size:15px;font-weight:600;cursor:pointer;width:84px;text-align:left;">'+(CF&&CF.q.length?'Terminar':'Cancelar')+'</button><span class="serif" style="font-weight:700;font-size:18px;">'+(many?'Foto '+(CF.i+1)+' de '+CF.files.length:'Marca el texto')+'</span><span style="width:84px;text-align:right;">'+(many?'<button onclick="cfSkipPhoto()" style="background:none;border:none;color:#b6a592;font-size:15px;font-weight:600;cursor:pointer;">Omitir</button>':'')+'</span></div>'+
     '<div style="flex:1;min-height:0;display:flex;align-items:center;justify-content:center;"><canvas id="ocr-cv" width="'+W+'" height="'+H+'" style="touch-action:none;border-radius:3px;"></canvas></div>'+
     '<div style="text-align:center;font-size:12.5px;color:#b6a592;margin:6px 16px;">Encierra la frase que quieres copiar. Arrastra las esquinas o el recuadro.</div>'+
     '<div id="ocr-list" style="max-height:92px;overflow-y:auto;"></div>'+
     '<div style="background:#2b2523;border-top:1px solid #3d3431;padding:10px 16px 20px;"><div style="display:flex;gap:8px;margin-bottom:8px;"><button onclick="ocrRotate()" style="flex:1;padding:11px 4px;border-radius:6px;border:1.5px solid #5a504b;background:none;color:#f4e8d8;font-size:13.5px;font-weight:600;cursor:pointer;">Girar</button><button onclick="ocrAll()" style="flex:1;padding:11px 4px;border-radius:6px;border:1.5px solid #5a504b;background:none;color:#f4e8d8;font-size:13.5px;font-weight:600;cursor:pointer;">Toda la foto</button><button onclick="ocrAdd()" style="flex:1;padding:11px 4px;border-radius:6px;border:1.5px solid #5a504b;background:none;color:#f4e8d8;font-size:13.5px;font-weight:600;cursor:pointer;">+ Otro pasaje</button></div>'+
-    '<button id="ocr-go" onclick="ocrRead()" style="width:100%;border:none;border-radius:6px;background:#f4e8d8;color:#2b1512;padding:14px;font-size:15px;font-weight:800;cursor:pointer;font-family:Inter,sans-serif;">Leer texto</button></div></div>';
-  document.body.appendChild(ov);
+    '<button id="ocr-go" onclick="ocrRead()" style="width:100%;border:none;border-radius:6px;background:#f4e8d8;color:#2b1512;padding:14px;font-size:15px;font-weight:800;cursor:pointer;font-family:Inter,sans-serif;">Continuar</button>'+(CF && CF.files.length-CF.i>1 ? '<button type="button" onclick="cfAllWhole()" style="background:none;border:none;color:#d8c8b8;font-size:13px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;padding:10px 0 0;width:100%;">Leer completas las '+(CF.files.length-CF.i)+' fotos, sin marcar</button>' : '')+'</div></div>';
   var cv = document.getElementById('ocr-cv'), st = null, HIT = 30;
   var pos = function(e){ var b = cv.getBoundingClientRect(); return {x:(e.clientX-b.left)*(OCR.W/b.width), y:(e.clientY-b.top)*(OCR.H/b.height)}; };
   cv.addEventListener('pointerdown', function(e){
@@ -13356,7 +14025,7 @@ function ocrDraw(){
 }
 function ocrListDraw(){
   var el = document.getElementById('ocr-list'), go = document.getElementById('ocr-go'); if(!OCR) return; var n = (OCR.ps||[]).length+1;
-  if(go) go.textContent = n>1 ? 'Leer '+n+' pasajes' : 'Leer texto';
+  if(go) go.textContent = (CF && CF.i<CF.files.length-1) ? 'Siguiente foto' : ((CF && CF.q.length) || n>1 ? 'Revisar citas' : 'Revisar la cita');
   if(el) el.innerHTML = (OCR.ps||[]).length ? '<div style="padding:2px 16px 4px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#a8978c;">Pasajes elegidos · '+n+'</div>'+OCR.ps.map(function(q,i){ return '<div style="display:flex;align-items:center;gap:10px;padding:7px 16px;border-top:1px solid #3d3431;font-size:13px;"><b style="width:22px;height:22px;border-radius:4px;background:#b6a592;color:#2b1512;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;">'+(i+1)+'</b><span style="flex:1;color:#d8c8b8;">Pasaje '+(i+1)+'</span><button onclick="ocrDrop('+i+')" style="background:none;border:none;color:#a8978c;font-size:13px;cursor:pointer;font-family:Inter,sans-serif;">Quitar</button></div>'; }).join('')+'<div style="display:flex;align-items:center;gap:10px;padding:7px 16px;border-top:1px solid #3d3431;font-size:13px;"><b style="width:22px;height:22px;border-radius:4px;background:#f4e8d8;color:#2b1512;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;">'+n+'</b><span style="flex:1;">Pasaje que estás marcando</span></div>' : '';
 }
 function ocrAdd(){
@@ -13377,8 +14046,10 @@ function ocrClean(raw, join){
   return t.replace(/[ \t]{2,}/g,' ').replace(/ ?\n ?/g,'\n').trim();
 }
 function ocrTesseract(url){
+  var box = function(b){ return {x:b.x0, y:b.y0, w:b.x1-b.x0, h:b.y1-b.y0}; };
+  var shape = function(d){ var lines = (d.lines||[]).map(function(l){ return {words:(l.words||[]).map(function(w){ var o = box(w.bbox); o.t = w.text; if(/\d/.test(w.text) && w.symbols) o.s = w.symbols.map(function(y){ var b = box(y.bbox); return [y.text, b.x, b.y, b.w, b.h]; }); return o; })}; }); return {text:d.text||'', lines:lines.length?lines:null}; };
   return new Promise(function(ok, no){
-    var go = function(){ try{ window.Tesseract.recognize(url, 'spa').then(function(r){ ok((r&&r.data&&r.data.text)||''); }, no); }catch(e){ no(e); } };
+    var go = function(){ try{ window.Tesseract.recognize(url, 'spa').then(function(r){ ok(shape((r&&r.data)||{})); }, no); }catch(e){ no(e); } };
     if(window.Tesseract){ go(); return; }
     var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'; sc.onload = go; sc.onerror = function(){ no(new Error('sin red')); }; document.head.appendChild(sc);
   });
@@ -13390,51 +14061,12 @@ function ocrCropUrl(r){
   var c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0,0,cv.width,cv.height); c.drawImage(OCR.im, sx, sy, sw, sh, 0, 0, cv.width, cv.height);
   return cv.toDataURL('image/jpeg', .92);
 }
-function ocrRead(){
-  if(!OCR) return; var P = ocrPlugin(), rs = (OCR.ps||[]).concat([OCR.r]), urls = rs.map(ocrCropUrl).filter(Boolean);
-  if(!urls.length){ toast('Marca primero el texto'); return; }
-  toast(urls.length>1 ? 'Leyendo '+urls.length+' pasajes…' : 'Leyendo el texto…');
-  var out = [], chain = Promise.resolve();
-  urls.forEach(function(url){ chain = chain.then(function(){ var job = P ? P.detectText({image:url.split(',')[1]}).then(function(x){ return (x&&x.text)||''; }) : ocrTesseract(url); return job.then(function(t){ out.push({url:url, raw:t||'', pg:''}); }); }); });
-  chain.then(function(){
-    if(!out.some(function(o){ return String(o.raw).trim(); })){ toast('No se encontró texto. Prueba recortando más cerca.'); return; }
-    OCR.res = out; OCR.join = true; ocrResultOpen();
-  }).catch(function(e){ toast(P ? 'No se pudo leer el texto' : 'Sin conexión para el lector. Inténtalo con internet o escribe la cita.'); });
-}
-function ocrResultOpen(){
-  removeOverlay('ocr-res');
-  var ov = document.createElement('div'); ov.className = 'overlay'; ov.id = 'ocr-res'; ov.style.zIndex = 710; document.body.appendChild(ov); ocrResultDraw();
-}
-function ocrResSync(){ (OCR.res||[]).forEach(function(o, i){ var t = document.getElementById('ocr-ta'+i), g = document.getElementById('ocr-pg'+i); if(t) o.txt = t.value; if(g) o.pg = g.value; }); }
-function ocrJoin(v){ ocrResSync(); OCR.join = v; (OCR.res||[]).forEach(function(o){ o.txt = ocrClean(o.raw, v); }); ocrResultDraw(); }
-function ocrResultDraw(){
-  var ov = document.getElementById('ocr-res'); if(!ov||!OCR) return;
-  var res = OCR.res||[]; res.forEach(function(o){ if(o.txt==null) o.txt = ocrClean(o.raw, OCR.join); });
-  var chip = function(on,t,fn){ return '<button type="button" onclick="'+fn+'" style="flex:1;padding:10px 4px;border-radius:6px;font-size:13px;font-weight:'+(on?800:600)+';cursor:pointer;font-family:Inter,sans-serif;border:1.5px solid '+(on?'#f4e8d8':'#5a504b')+';background:'+(on?'rgba(244,232,216,.14)':'transparent')+';color:'+(on?'#f4e8d8':'#d8c8b8')+';">'+t+'</button>'; };
-  var blocks = res.map(function(o,i){ return '<div style="margin-top:'+(i?22:14)+'px;">'+(res.length>1?'<div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#a8978c;margin-bottom:6px;">Pasaje '+(i+1)+' de '+res.length+'</div>':'')+
-    '<div style="font-size:11px;color:#a8978c;margin-bottom:4px;">Lo que dice la foto</div><div style="background:#e9dfcc;border-radius:4px;padding:6px;"><img src="'+o.url+'" style="display:block;max-width:100%;max-height:120px;margin:0 auto;"/></div>'+
-    '<div style="font-size:11px;color:#a8978c;margin:10px 0 4px;">Texto leído · corrígelo si hace falta</div>'+
-    '<textarea id="ocr-ta'+i+'" rows="5" maxlength="900" style="width:100%;box-sizing:border-box;border:1.5px solid #5a504b;border-radius:8px;background:#2b2523;color:#f4e8d8;padding:12px;font-family:Georgia,serif;font-size:15.5px;line-height:1.55;margin:0;">'+esc(o.txt)+'</textarea>'+
-    '<input id="ocr-pg'+i+'" placeholder="Página (opcional)" maxlength="10" value="'+esc(o.pg||'')+'" style="width:150px;margin-top:8px;box-sizing:border-box;border:1.5px solid #5a504b;border-radius:6px;background:#2b2523;color:#f4e8d8;padding:10px 12px;font-size:14px;"/></div>'; }).join('');
-  brPutSheet(ov, '<div class="sheet" style="height:100%;max-height:100%;max-width:480px;border-radius:0;background:#1d1a19;color:#f4e8d8;padding:0;display:flex;flex-direction:column;overflow:hidden;"><div style="display:flex;justify-content:space-between;align-items:center;padding:16px 20px 4px;flex-shrink:0;"><button onclick="removeOverlay(\'ocr-res\')" style="background:none;border:none;color:#b6a592;font-size:15px;font-weight:600;cursor:pointer;padding:0;font-family:Inter,sans-serif;">‹ Recortar de nuevo</button><button aria-label="Cerrar" onclick="removeOverlay(\'ocr-res\')" style="background:none;border:none;font-size:26px;color:#f4e8d8;cursor:pointer;line-height:1;">×</button></div>'+
-    '<div style="flex:1;min-height:0;overflow-y:auto;padding:0 20px 14px;"><div class="serif" style="font-size:24px;font-weight:700;margin-top:8px;">Revisa el texto</div><div style="font-size:13px;color:#a8978c;margin-top:4px;">Compara con la foto y corrige lo que se haya leído mal.</div>'+
-    '<div style="display:flex;gap:8px;margin-top:14px;">'+chip(OCR.join,'Unir en un párrafo',"ocrJoin(true)")+chip(!OCR.join,'Mantener saltos',"ocrJoin(false)")+'</div>'+blocks+'</div>'+
-    '<div style="display:flex;gap:8px;padding:12px 20px 22px;background:#2b2523;flex-shrink:0;"><button onclick="removeOverlay(\'ocr-res\')" style="flex:1;border:1.5px solid #f4e8d8;border-radius:6px;background:transparent;color:#f4e8d8;padding:14px;font-size:14px;font-weight:700;cursor:pointer;font-family:Inter,sans-serif;">Volver a recortar</button><button onclick="ocrSave()" style="flex:1;border:none;border-radius:6px;background:#f4e8d8;color:#2b1512;padding:14px;font-size:14px;font-weight:800;cursor:pointer;font-family:Inter,sans-serif;">Guardar '+(res.length>1?res.length+' citas':'cita')+'</button></div></div>');
-}
-function ocrSave(){
-  ocrResSync(); var res = (OCR.res||[]).filter(function(o){ return String(o.txt||'').trim(); }), bad = res.filter(function(o){ return o.txt.trim().length>600; });
-  if(!res.length){ toast('No hay texto'); return; } if(bad.length){ toast('Máximo 600 caracteres por cita: recorta menos texto'); return; }
-  res.forEach(function(o){ (CI.d.quotes = CI.d.quotes||[]).push({id:uid(), text:o.txt.trim(), page:(o.pg||'').trim(), date:todayStr()}); });
-  if(CI.mode==='ficha') colSave(true);
-  removeOverlay('ocr-res'); removeOverlay('ocr-crop'); var n = res.length; OCR = null;
-  if(document.getElementById('ci-quotes')) colQuotesRefresh(); else colItemDraw(); toast('✓ '+(n>1?n+' citas guardadas':'Cita guardada'));
-}
 function colQuotesRefresh(){ var box = document.getElementById('ci-quotes'); if(box) box.innerHTML = colQuotesHTML(); var n = document.getElementById('ci-qn'); if(n) n.textContent = (CI.d.quotes||[]).length; }
 function colDelQuote(id){ CI.d.quotes = (CI.d.quotes||[]).filter(function(q){return q.id!==id;}); if(CI.mode==='ficha') colSave(true); colQuotesRefresh(); }
 // Ventanas aparte para escribir: más espacio y la ficha queda ordenada.
 
 // ── Escritura: conteo, versiones, importar archivo y cortes de diapositiva ──
-function colWords(t){ var m = String(t||'').replace(/\*/g,'').replace(/^[ \t]*-{3,}[ \t]*$/gm,'').match(/[^\s]+/g); return m ? m.length : 0; }
+function colWords(t){ var m = colPlain(t||'').replace(/^[ \t]*-{3,}[ \t]*$/gm,'').match(/[^\s]+/g); return m ? m.length : 0; }
 function colWordsLbl(n){ return n.toLocaleString('es-CL')+' palabra'+(n===1?'':'s'); }
 function colQWc(){ var t = document.getElementById('cq-t'), e = document.getElementById('cq-wc'); if(t && e) e.textContent = colWordsLbl(colWords(t.value))+' · '+t.value.length+' caracteres'; }
 function colQCut(){ var t = document.getElementById('cq-t'); if(!t) return; var a = t.selectionStart||t.value.length, v = t.value; var ins = (a>0 && v.charAt(a-1)!=='\n' ? '\n' : '')+'---\n'; t.value = v.slice(0,a)+ins+v.slice(a); t.selectionStart = t.selectionEnd = a+ins.length; t.focus(); colQWc(); }
@@ -13501,6 +14133,7 @@ function colQuoteOpen(qid){
       ? ' <textarea id="cq-t" class="finp" rows="'+colQW().rows+'" maxlength="'+colQW().max+'" placeholder="'+colQW().ph+'" oninput="colQWc()" style="width:100%;box-sizing:border-box;margin-top:10px;font-family:Georgia,serif;font-size:15px;line-height:1.55;">'+esc(q?q.text:'')+'</textarea>'
       : '<div style="margin-top:14px;padding:16px 16px 12px;background:var(--paper);border:1.5px solid var(--line);border-radius:8px;"><div class="serif" style="font-size:40px;line-height:.6;color:var(--muted-soft);height:20px;">“</div><textarea id="cq-t" rows="'+Math.min(5,colQW().rows)+'" maxlength="'+colQW().max+'" placeholder="'+colQW().ph+'" oninput="colQWc()" style="width:100%;box-sizing:border-box;border:none;background:none;resize:none;outline:none;margin-top:6px;padding:0;font-family:Georgia,serif;font-size:18px;line-height:1.5;color:var(--ink);">'+esc(q?q.text:'')+'</textarea><div style="height:1px;background:var(--line);margin:10px 0;"></div><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:var(--muted);"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+esc((CI.d.author?CI.d.author+' · ':'')+CI.d.title)+'</span><span style="display:flex;align-items:center;gap:6px;flex-shrink:0;">pág. <input id="cq-p" placeholder="—" maxlength="10" value="'+esc(q?(q.page||''):'')+'" style="width:50px;border:none;border-bottom:1.5px solid var(--accent);background:none;text-align:center;font-size:14px;color:var(--ink);padding:2px 0;outline:none;font-family:Inter,sans-serif;"/></span></div></div>')+
     (colIsEsc(CI.d)?'<div style="display:flex;align-items:center;gap:8px;margin:2px 0 4px;flex-wrap:wrap;"><span id="cq-wc" style="font-size:12px;font-weight:700;color:var(--ink-soft);flex:1;">'+colWordsLbl(colWords(q?q.text:''))+' · '+(q?q.text.length:0)+' caracteres</span><button type="button" class="cbtn" style="padding:6px 10px;font-size:12px;" onclick="colQCut()">Corte de diapositiva</button><label class="cbtn" style="padding:6px 10px;font-size:12px;cursor:pointer;">Importar archivo<input type="file" accept=".txt,.md,.docx" style="display:none;" onchange="colImportFile(this)"/></label></div>':'')+
+    '<button type="button" class="st-link" style="margin:6px 0 2px;" onclick="fmtField(\'cq-t\')">Cursivas y negritas</button>'+
     '<div style="font-size:11px;color:var(--muted);margin:2px 0 8px;">Rodea con *asteriscos* lo que quieras resaltar.'+(colIsEsc(CI.d)?' Las líneas en blanco se respetan como estrofas o párrafos. Una línea con --- separa diapositivas al publicar.':'')+'</div>'+
     (colIsEsc(CI.d)?'<input id="cq-p" class="finp" placeholder="Título del texto (opcional)" maxlength="60" value="'+esc(q?(q.page||''):'')+'" style="width:100%;box-sizing:border-box;margin:0;"/>'+colQVersHTML(q):'')+
     (CI.d.type==='libro' ? '<div style="margin-top:12px;padding:10px 12px;border-radius:8px;background:var(--bg);font-size:13px;color:var(--ink-soft);line-height:1.5;"><b style="color:var(--ink);">En APA:</b> '+esc(colApaInText(CI.d, q?q.page:''))+'<div style="margin-top:6px;display:flex;gap:12px;flex-wrap:wrap;">'+(q?'<a onclick="colApaInTextCopy(\''+q.id+'\')" style="color:var(--accent-text);font-weight:700;cursor:pointer;">Copiar cita</a>':'')+'<a onclick="removeOverlay(\'ci-qs\');colApaOpen()" style="color:var(--accent-text);font-weight:700;cursor:pointer;">Datos de la fuente'+(colApaMissing(CI.d).length?' ('+colApaMissing(CI.d).length+' por completar)':'')+'</a></div></div>' : '')+
@@ -13623,7 +14256,7 @@ function qcardPhoto(inp){
   im.src = u;
 }
 function qcWrap(ctx, text, maxW){
-  var words = text.split(/\s+/), lines = [], cur = '';
+  var words = colPlain(text).split(/\s+/), lines = [], cur = '';
   words.forEach(function(w){ var t = cur ? cur+' '+w : w; if(ctx.measureText(t).width>maxW && cur){ lines.push(cur); cur = w; } else cur = t; });
   if(cur) lines.push(cur); return lines;
 }
@@ -14193,7 +14826,7 @@ function cpTpl3(ctx, W, H, P, d, sl, idx, n, story){
       var hs7 = 22*kT, TT = title.toUpperCase(); ctx.save(); while(hs7>13){ ctx.font = font(hs7,400,F.BAN); if(ctx.measureText(TT).width<=332*u) break; hs7 -= 1; } ctx.restore();
       tx(cut(TT, 332, hs7, 400, F.BAN), 14+ax, top+19+ay, hs7, 400, F.BAN, ink5);
       var ya = top+28, av = bot-ya-24, ha = av*.34, hbb = av*.45, hcc = av-ha-hbb;
-      var ws = qt.replace(/\*/g,'').split(/\s+/), tot = ws.join(' ').length, parts = ['','',''], acc7 = 0;
+      var ws = colPlain(qt).split(/\s+/), tot = ws.join(' ').length, parts = ['','',''], acc7 = 0;
       ws.forEach(function(w){ var k = Math.min(2, Math.floor((acc7+w.length/2)/tot*3)); parts[k] += (parts[k]?' ':'')+w; acc7 += w.length+1; });
       if(ws.length<4) parts = [qt,'',''];
       else { if(parts[1]) parts[0] += '…'; if(parts[1]) parts[1] = '…'+parts[1]+(parts[2]?'…':''); if(parts[2]) parts[2] = '…'+parts[2]; }
@@ -14461,7 +15094,7 @@ function cpIncTog(k, id){ var i = CP2.inc; if(k==='q') i.quotes[id] = !i.quotes[
 function cpIncGo(skip){
   var d = CP2.d, i = skip ? cpIncDefault(d) : CP2.inc, sl = [];
   if(i.cover) sl.push({id:cpUid(), type:'cover'});
-  (d.quotes||[]).forEach(function(q){ if(i.quotes[q.id]) sl.push({id:cpUid(), type:'quote', qid:q.id, comment:''}); });
+  (d.quotes||[]).forEach(function(q){ if(i.quotes[q.id]) sl.push.apply(sl, cpQuoteSlides(q, d)); });
   if(i.review) sl.push({id:cpUid(), type:'review'});
   if(i.crit) sl.push({id:cpUid(), type:'crit'});
   if(i.data) sl.push({id:cpUid(), type:'data'});
@@ -14487,9 +15120,9 @@ function openColPost(onlyQid){
   var d = CI.d; try{ appIconGet(); }catch(e){} if(!(d.title||'').trim()){ toast('Ponle un título primero'); return; }
   var slides = [{id:cpUid(), type:'cover'}];
   if(onlyQid==='__review') slides = [{id:cpUid(), type:'review'}];
-  else if(typeof onlyQid==='string' && (d.quotes||[]).some(function(q){return q.id===onlyQid;})){ var q1 = d.quotes.find(function(q){return q.id===onlyQid;}), ps1 = colSplitParts(q1.text); slides = ps1.length>1 ? ps1.map(function(pt){ return {id:cpUid(), type:'quote', qid:onlyQid, qtext:pt, comment:''}; }) : [{id:cpUid(), type:'quote', qid:onlyQid, comment:''}]; }
+  else if(typeof onlyQid==='string' && (d.quotes||[]).some(function(q){return q.id===onlyQid;})){ slides = cpQuoteSlides(d.quotes.find(function(q){return q.id===onlyQid;}), d); }
   else {
-  (d.quotes||[]).slice(0,3).forEach(function(q){ slides.push({id:cpUid(), type:'quote', qid:q.id, comment:''}); });
+  (d.quotes||[]).slice(0,3).forEach(function(q){ slides.push.apply(slides, cpQuoteSlides(q, d)); });
   if((d.note||'').trim()) slides.push({id:cpUid(), type:'review'});
   if((d.crit||[]).some(function(c){return c.v>0;})) slides.push({id:cpUid(), type:'crit'});
   if(slides.length<2) slides.push({id:cpUid(), type:'note', title:CP_TITLES[0], text:''});
@@ -14796,7 +15429,7 @@ function cpHitRole(cv, px, py){
 function cpRoleOf(str){
   var z = String(str).toUpperCase().replace(/[«»*…]/g,'').trim(); if(z.length<1) return null;
   var d = CP2.d, sl = CP2.slides[CP2.sel]||{}, q = (d.quotes||[]).find(function(x){ return x.id===sl.qid; })||{};
-  var up = function(v){ return String(v||'').toUpperCase().replace(/\*/g,''); };
+  var up = function(v){ return colPlain(v||'').toUpperCase(); };
   var body = sl.type==='quote' ? up((sl.qtext!=null?sl.qtext:q.text)+' '+(sl.comment||'')) : sl.type==='review' ? up((sl.text!=null?sl.text:d.note)) : (sl.type==='note'||sl.type==='close'||sl.type==='author') ? up((sl.text||'')+' '+(sl.title||'')+' '+(sl.name||'')) : '';
   var heads = [up(colTY(d)), up(d.title), up(d.author), up(sl.type==='cover' ? (sl.tag||colSubLabel(d)||'colección') : '')].filter(Boolean);
   var head = heads.some(function(h){ return (z.length>2 && h.indexOf(z)>=0) || z.indexOf(h.slice(0,10))>=0; });
@@ -14908,15 +15541,15 @@ function cpMove(d){ var i = CP2.sel, j = i+d; if(j<0||j>=CP2.slides.length) retu
 function cpStars(n){ if(!(n>0)) return ''; var h = Math.round(n*2)/2, f = Math.floor(h), hf = h-f>0; return '★'.repeat(f)+(hf?'½':'')+'☆'.repeat(Math.max(0,5-f-(hf?1:0))); }
 // Texto con resaltado: *palabras* se dibujan con marcador de color.
 function cpParse(text){
-  // Palabras con resaltado (*…*). Los saltos de línea se conservan como {br:n}: n=1 baja de línea, n>=2 deja n-1 líneas en blanco (estrofas, párrafos).
-  var out = [], hl = false, trail = true;
-  String(text||'').replace(/\r/g,'').split(/(\*)/).forEach(function(seg){
-    if(seg==='*'){ hl = !hl; return; } if(!seg) return;
+  // Palabras con formato (*resaltado*, _cursiva_, **negrita**). Los saltos de línea se conservan como {br:n}: n=1 baja de línea, n>=2 deja n-1 líneas en blanco (estrofas, párrafos).
+  var out = [], hl = false, it = false, bo = false, trail = true;
+  colMarks(String(text||'').replace(/\r/g,'')).split(/([*\u0002\u0004])/).forEach(function(seg){
+    if(seg==='*'){ hl = !hl; return; } if(seg==='\u0002'){ it = !it; return; } if(seg==='\u0004'){ bo = !bo; return; } if(!seg) return;
     var lead = /^[ \t]/.test(seg), first = true;
     seg.split(/(\n+)/).forEach(function(piece){
       if(!piece) return;
       if(piece.charAt(0)==='\n'){ out.push({br:piece.length, w:'', hl:hl}); first = true; lead = false; trail = true; return; }
-      piece.split(/[ \t]+/).filter(Boolean).forEach(function(w,i){ out.push({w:w, hl:hl, glue:(first && i===0 && !lead && !trail && out.length>0 && !out[out.length-1].br)}); });
+      piece.split(/[ \t]+/).filter(Boolean).forEach(function(w,i){ out.push({w:w, hl:hl, it:it, b:bo, glue:(first && i===0 && !lead && !trail && out.length>0 && !out[out.length-1].br)}); });
       first = false; trail = /[ \t]$/.test(piece);
     });
   });
@@ -14924,10 +15557,10 @@ function cpParse(text){
 }
 function cpRich(ctx, text, maxW, maxH, o){
   var words = cpParse(text), size = o.start, lines, lh;
-  var fnt = function(s,hl){ return (o.italic?'italic ':'')+(hl?'700':o.weight)+' '+s+'px '+o.fam; };
+  var fnt = function(s,hl,it,b){ return ((it ? !o.italic : o.italic)?'italic ':'')+((hl||b)?'700':o.weight)+' '+s+'px '+o.fam; }; // cursiva dentro de cursiva se escribe redonda
   for(; size>=o.min; size-=2){
     ctx.font = fnt(size,false); var sp = ctx.measureText(' ').width; lines = []; var cur = [], cw = 0;
-    words.forEach(function(wd){ if(wd.br){ if(cur.length||lines.length){ cur.pe = true; lines.push(cur); for(var bi=1; bi<wd.br; bi++){ var eb = []; eb.pe = true; lines.push(eb); } } cur = []; cw = 0; return; } ctx.font = fnt(size,wd.hl); var w = ctx.measureText(wd.w).width; var gs = wd.glue ? 0 : sp; if(cur.length && cw+gs+w>maxW){ lines.push(cur); cur=[]; cw=0; gs = 0; } wd.width = w; wd.gs = cur.length ? gs : 0; cur.push(wd); cw += wd.gs+w; });
+    words.forEach(function(wd){ if(wd.br){ if(cur.length||lines.length){ cur.pe = true; lines.push(cur); for(var bi=1; bi<wd.br; bi++){ var eb = []; eb.pe = true; lines.push(eb); } } cur = []; cw = 0; return; } ctx.font = fnt(size,wd.hl,wd.it,wd.b); var w = ctx.measureText(wd.w).width; var gs = wd.glue ? 0 : sp; if(cur.length && cw+gs+w>maxW){ lines.push(cur); cur=[]; cw=0; gs = 0; } wd.width = w; wd.gs = cur.length ? gs : 0; cur.push(wd); cw += wd.gs+w; });
     if(cur.length) lines.push(cur); lh = size*o.lh; if(lines.length*lh<=maxH) break;
   }
   return {size:size, lines:lines, lh:lh, h:lines.length*lh, sp:(ctx.font=fnt(size,false),ctx.measureText(' ').width), fnt:fnt};
@@ -14950,7 +15583,7 @@ function cpRichDraw(ctx, R, x, y, fg, ac, align, maxW, hs){
       else if(hs==='caja'){ ctx.lineWidth = 3; ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(rx-9, by-R.size*0.84, rw+18, R.size*1.08, 10); else ctx.rect(rx-9, by-R.size*0.84, rw+18, R.size*1.08); ctx.stroke(); }
       ctx.restore(); k = j+1;
     }
-    line.forEach(function(wd,m){ ctx.font = R.fnt(R.size, wd.hl); ctx.fillStyle = (wd.hl && hs==='color') ? ac : fg; ctx.fillText(wd.w, pos[m], by); });
+    line.forEach(function(wd,m){ ctx.font = R.fnt(R.size, wd.hl, wd.it, wd.b); ctx.fillStyle = (wd.hl && hs==='color') ? ac : fg; ctx.fillText(wd.w, pos[m], by); });
   });
 }
 function cpCover(ctx, im, x, y, w, h, r){ ctx.save(); ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(x,y,w,h,r); else ctx.rect(x,y,w,h); ctx.clip(); var k = Math.max(w/im.width, h/im.height), iw = im.width*k, ih = im.height*k; ctx.drawImage(im, x+(w-iw)/2, y+(h-ih)/2, iw, ih); ctx.restore(); }
@@ -30488,7 +31121,8 @@ function qaListHTML(regs, colOk){
   return '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;"><span class="serif" style="font-weight:700;font-size:20px;">Anotar en</span><button aria-label="Cerrar" onclick="closeQuickAdd()" style="background:none;border:none;font-size:24px;color:var(--muted);cursor:pointer;line-height:1;">×</button></div>'+
     regs.map(function(r){ return qaListRow(regIcon(r,22), esc(r.name), qaLastTxt(r), 'qaSelectReg(\''+r.id+'\')'); }).join('')+
     (colOk ? (regs.length?'<div style="font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:16px 0 2px;">Colecciones</div>':'')+
-      qaListRow('<span style="display:inline-flex;color:var(--accent-text);">'+ico('book',22,1.8)+'</span>', 'Libro, película, texto…', 'Agregar o actualizar', 'qaSelectReg(\'__col\')') : '')+
+      qaListRow('<span style="display:inline-flex;color:var(--accent-text);">'+ico('book',22,1.8)+'</span>', 'Libro, película, texto…', 'Agregar o actualizar', 'qaSelectReg(\'__col\')')+
+      qaListRow('<span style="display:inline-flex;color:var(--accent-text);">'+ico('camera',22,1.8)+'</span>', 'Cita desde foto', 'Una o varias fotos', 'closeQuickAdd();citaFotoOpen(\'\')') : '')+
     '<button type="button" onclick="closeQuickAdd();openRegAddMenu()" style="display:flex;align-items:center;gap:10px;min-height:48px;margin-top:4px;background:none;border:none;padding:0;font-size:14px;font-weight:700;color:var(--accent-text);cursor:pointer;font-family:Inter,sans-serif;">'+ico('plus',20,2)+'Nuevo registro</button>';
 }
 function qaBodyHTML(){
@@ -37623,6 +38257,8 @@ function removeOverlay(id){
     if(id==='done-ov' && !DONE.closing){ doneClose(); return; }
     if(el.closest && el.closest('.done-host')){ var _b = DONE.blocks[DONE.open]; if(_b && _b.trying && !_b.res) _b.res = 'ok'; el.remove(); setTimeout(doneCheck, 0); return; }
   }
+  if(id==='ocr-res') cfReviewClosed();
+  if(id==='ocr-crop' && CF && CF.files.length) setTimeout(cfCropCancel, 0); // «atrás» no deja la sesión a medias
   if((id==='reg-entry' || id==='exp-quick') && window._regQ && window._regQ.rest.length) setTimeout(regQueueNext, 450);
   var _sh = el.querySelector('.sheet'); _ovGone[id] = {t:Date.now(), y:_sh?_sh.scrollTop:0, el:el, ps:scSnap(el)};
   el.classList.add('closing');
@@ -41443,7 +42079,7 @@ proCapturePendingFromURL();
 // Aquí se compara APP_VERSION con version.json (siempre pedido sin caché).
 // Los datos viven en localStorage/Firebase, que NO se tocan al recargar.
 // IMPORTANTE: al publicar una versión nueva, cambiar el número aquí Y en version.json.
-var APP_VERSION = '2026.11.26.316';
+var APP_VERSION = '2026.11.26.318';
 function checkForUpdate(){
   fetch('version.json?t=' + Date.now(), { cache: 'no-store' })
     .then(function(r){ return r.json(); })
